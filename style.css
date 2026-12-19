@@ -6706,6 +6706,78 @@ html { --yx-header-h: 64px; }
 .motion-paused .studio-builds__cord { animation-play-state: paused; }
 .motion-paused .studio-media-load img { animation-play-state: paused; }
 
+/* ---------- plugin drop vault layout -------------------------------------- */
+.yx-releases__vault {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.yx-releases__vault-left { min-width: 0; }
+.yx-releases__vault-right {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+  border: 1px solid #1b1b1b;
+  background: #040404;
+}
+.yx-releases__specs-title { font-size: 11px; letter-spacing: .2em; color: #888; margin: 0 0 8px; }
+.yx-releases__specs { display: grid; gap: 8px; margin: 0; }
+.yx-releases__specs div { display: flex; justify-content: space-between; gap: 12px; font-size: 11px; }
+.yx-releases__specs dt { color: #888; letter-spacing: .14em; }
+.yx-releases__specs dd { color: #fff; margin: 0; }
+.yx-releases__formats { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
+.yx-releases__formats li { border: 1px solid #333; padding: 4px 8px; font-size: 10px; letter-spacing: .14em; color: #fff; }
+.yx-releases__timeline { font-size: 10px; letter-spacing: .14em; color: #888; margin: 0; }
+.yx-releases__notify, .yx-releases__reminder {
+  padding: 10px 14px; border: 1px solid #fff; background: #fff; color: #000;
+  font: inherit; font-size: 10px; letter-spacing: .16em; cursor: pointer;
+}
+.yx-releases__reminder { background: transparent; color: #fff; border-color: #333; }
+@media (max-width: 900px) {
+  .yx-releases__vault { grid-template-columns: 1fr; }
+}
+
+/* ---------- bottom audio preview dock ------------------------------------- */
+.yx-audio-dock {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  z-index: 50;
+  display: grid;
+  grid-template-columns: auto 1fr auto auto auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 16px;
+  border-top: 1px solid #1b1b1b;
+  background: rgba(4,4,4,.92);
+  backdrop-filter: blur(8px);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: .12em;
+  color: #fff;
+}
+.yx-audio-dock[hidden] { display: none; }
+.yx-audio-dock__play, .yx-audio-dock__close {
+  border: 1px solid #333; background: transparent; color: #fff;
+  padding: 6px 10px; font: inherit; cursor: pointer;
+}
+.yx-audio-dock__seek { width: 100%; }
+.yx-audio-dock__title { color: #fff; }
+.yx-audio-dock__meta { color: #888; }
+
+/* ---------- studio tools 2-column layout ---------------------------------- */
+.yx-tools__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+  gap: 24px;
+  align-items: start;
+}
+.yx-tools__layout-main { min-width: 0; }
+@media (max-width: 900px) {
+  .yx-tools__layout { grid-template-columns: 1fr; }
+}
+
 /* ---------- minimal footer ------------------------------------------------ */
 
 .site-footer {

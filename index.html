@@ -29,7 +29,7 @@
   </script>
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=2">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=2">
-  <link rel="stylesheet" href="style.css?v=259">
+  <link rel="stylesheet" href="style.css?v=260">
   <script src="header-offset.js?v=2" defer></script>
 </head>
 <body>
@@ -121,6 +121,8 @@
         </dl>
       </div>
 
+      <div class="yx-tools__layout">
+        <div class="yx-tools__layout-main">
       <div class="yx-tools__grid">
         <article class="studio-card studio-card--plugin" data-studio-tilt>
           <div class="studio-card__inner">
@@ -215,7 +217,8 @@
         </div>
       </article>
 
-      <aside class="studio-unblock" aria-labelledby="studio-unblock-title">
+      </div>
+        <aside class="studio-unblock" aria-labelledby="studio-unblock-title">
         <div class="studio-unblock__intro">
           <p class="studio-unblock__kicker">macOS // FIRST LAUNCH</p>
           <h2 class="studio-unblock__title" id="studio-unblock-title">UNBLOCK IN ONE COMMAND</h2>
@@ -236,7 +239,7 @@
         </div>
         <p class="studio-unblock__note">THE COMMAND CLEARS APPLE'S QUARANTINE FLAG ON <b>kyrolll MANAGER</b> AND OPENS IT. YOU ONLY NEED IT ONCE.</p>
       </aside>
-
+      </div>
       <p class="yx-home__foot"><span>02</span> PRODUCTS <span>/</span> RECORDS, PLUG-INS &amp; SOFTWARE — MADE BY <span class="brand-name">kyrolll</span></p>
     </section>
 
@@ -256,7 +259,8 @@
         </dl>
       </div>
 
-      <div class="yx-tools__grid">
+      <div class="yx-releases__vault">
+        <div class="yx-releases__vault-left">
         <article class="studio-card studio-card--plugin studio-card--meltdown is-locked" data-studio-tilt data-meltdown-card>
           <div class="studio-card__inner">
             <header class="studio-card__top">
@@ -300,6 +304,22 @@
             <span class="studio-card__glare" aria-hidden="true"></span>
           </div>
         </article>
+        </div>
+        <aside class="yx-releases__vault-right" aria-labelledby="yx-releases-specs-title">
+          <h2 id="yx-releases-specs-title" class="yx-releases__specs-title">MT-201 SPECIFICATIONS</h2>
+          <dl class="yx-releases__specs">
+            <div><dt>VERSION</dt><dd>V<span data-meltdown-version>1.0.0</span></dd></div>
+            <div><dt>RELEASE</dt><dd data-meltdown-released>25 DEC 2026</dd></div>
+            <div><dt>FORMATS</dt><dd>AU · VST3</dd></div>
+            <div><dt>PLATFORMS</dt><dd>MACOS UNIVERSAL · WINDOWS X64</dd></div>
+          </dl>
+          <ul class="yx-releases__formats" aria-label="Format badges">
+            <li>AU</li><li>VST3</li><li>MACOS</li><li>WINDOWS</li>
+          </ul>
+          <p class="yx-releases__timeline">LOCKED UNTIL 25 DECEMBER 2026 AT 00:00 — AUTO-UNLOCKS AT ZERO.</p>
+          <button class="yx-releases__notify" type="button" data-meltdown-notify>NOTIFY ME ON RELEASE</button>
+          <button class="yx-releases__reminder" type="button" data-meltdown-reminder>SET REMINDER</button>
+        </aside>
       </div>
 
       <article class="studio-builds" id="meltdown-builds" hidden aria-labelledby="meltdown-builds-title">
@@ -441,6 +461,14 @@
     </main>
 
     <div class="drawer-stage" aria-hidden="true"></div>
+
+    <div class="yx-audio-dock" id="yx-audio-dock" hidden aria-label="Audio preview dock">
+      <button class="yx-audio-dock__play" type="button" data-yx-dock-play aria-label="Play preview">PLAY</button>
+      <span class="yx-audio-dock__title" data-yx-dock-title>—</span>
+      <span class="yx-audio-dock__meta" data-yx-dock-meta>— BPM / —</span>
+      <input class="yx-audio-dock__seek" data-yx-dock-seek type="range" min="0" max="100" step="0.1" value="0" aria-label="Seek preview">
+      <button class="yx-audio-dock__close" type="button" data-yx-dock-close aria-label="Close dock">×</button>
+    </div>
 
   <div class="snow-layer" data-snow-layer aria-hidden="true"></div>
 
