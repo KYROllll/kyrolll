@@ -45,6 +45,21 @@ export function normalizeEmail(value) {
 
 /* Accepts `[{ email }]` rows or plain strings, keeps only valid addresses and
    returns each address once, in first-seen order. */
+export function matchesCategory(row, category) {
+  const wanted = String(category || "all").trim().toLowerCase();
+  if (!wanted || wanted === "all") return true;
+  const source = String(row && row.source || "").trim().toLowerCase();
+  const metadata = (row && row.metadata && typeof row.metadata === "object") ? row.metadata : {};
+  const value = String(metadata.category || metadata.interest || "").trim().toLowerCase();
+  if (wanted === "beats") return source === "beat" && !value.endsWith("_update");
+  if (wanted === "apps" || wanted === "app") return source === "app";
+  if (wanted === "plugins" || wanted === "plugin") return source === "plugin";
+  if (wanted === "updates" || wanted === "update") {
+    return source === "update" || value.endsWith("_update") || value === "update";
+  }
+  return value === wanted || source === wanted;
+}
+
 export function dedupeEmails(rows) {
   const seen = new Set();
   const out = [];
@@ -135,6 +150,7 @@ export function buildAnnouncement(input) {
 export function parseArgs(argv) {
   const args = {
     type: "beat", subject: "", summary: "", url: "", from: "",
+    category: "all", verifiedOnly: false,
     batchSize: RESEND_BATCH_MAX, limit: 0, yes: false, dryRun: false
   };
   const list = argv || [];
@@ -152,6 +168,8 @@ export function parseArgs(argv) {
       case "--summary": args.summary = next(); break;
       case "--url": args.url = next(); break;
       case "--from": args.from = next(); break;
+      case "--category": args.category = next().toLowerCase(); break;
+      case "--verified-only": args.verifiedOnly = true; break;
       case "--batch-size": args.batchSize = Number(next()); break;
       case "--limit": args.limit = Number(next()); break;
       case "--yes": args.yes = true; break;
@@ -164,16 +182,19 @@ export function parseArgs(argv) {
   return args;
 }
 
-export function subscribersUrl(baseUrl, offset, pageSize) {
+export function subscribersUrl(baseUrl, offset, pageSize, options) {
+  const opts = options || {};
   const base = String(baseUrl || "").replace(/\/+$/, "");
   if (!/^https?:\/\//i.test(base)) throw new Error("SUPABASE_URL must be an http(s) URL");
   const params = new URLSearchParams({
-    select: "email",
+    select: "email,source,section,item_id,item_title,metadata,verified,unsubscribed",
     opted_in: "eq.true",
+    unsubscribed: "eq.false",
     order: "created_at.asc",
     limit: String(pageSize),
     offset: String(offset)
   });
+  if (opts.verifiedOnly) params.set("verified", "eq.true");
   return `${base}/rest/v1/drop_subscribers?${params.toString()}`;
 }
 
@@ -187,7 +208,7 @@ export async function fetchSubscribers(options) {
   const rows = [];
 
   for (let offset = 0; rows.length < limit; offset += pageSize) {
-    const res = await fetchImpl(subscribersUrl(opts.supabaseUrl, offset, pageSize), {
+    const res = await fetchImpl(subscribersUrl(opts.supabaseUrl, offset, pageSize, opts), {
       headers: {
         apikey: String(opts.serviceKey || ""),
         Authorization: `Bearer ${String(opts.serviceKey || "")}`,
@@ -203,7 +224,8 @@ export async function fetchSubscribers(options) {
     rows.push(...page);
     if (page.length < pageSize) break;
   }
-  return rows.slice(0, limit);
+  const filtered = rows.filter((row) => matchesCategory(row, opts.category || "all"));
+  return filtered.slice(0, limit);
 }
 
 export function recipientMessage(email, announcement, from) {
@@ -272,6 +294,8 @@ export async function runAnnouncement(options) {
     serviceKey: opts.serviceKey,
     pageSize: opts.pageSize,
     limit: opts.limit,
+    category: opts.category,
+    verifiedOnly: opts.verifiedOnly,
     fetchImpl
   });
   const emails = dedupeEmails(rows);
@@ -330,6 +354,8 @@ async function main() {
   try {
     result = await runAnnouncement({
       type: args.type,
+      category: args.category,
+      verifiedOnly: args.verifiedOnly,
       subject: args.subject,
       summary: args.summary,
       url: args.url,

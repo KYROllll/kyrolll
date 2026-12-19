@@ -6742,6 +6742,47 @@ html { --yx-header-h: 64px; }
   .yx-releases__vault { grid-template-columns: 1fr; }
 }
 
+/* ---------- compact plugin catalog strip ---------------------------------- */
+.studio-plugin-strip {
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid #1b1b1b;
+  background: #040404;
+}
+.studio-plugin-strip__head { margin-bottom: 14px; }
+.studio-plugin-strip__kicker { font-size: 8px; letter-spacing: .2em; color: #666; margin: 0 0 6px; }
+.studio-plugin-strip__title { font-size: 12px; letter-spacing: .16em; color: #fff; margin: 0; }
+.studio-plugin-strip__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+.studio-plugin-strip__card {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid #1b1b1b;
+  background: #000;
+}
+.studio-plugin-strip__card img {
+  width: 72px; height: 72px; object-fit: contain; background: #000;
+}
+.studio-plugin-strip__name { font-size: 11px; letter-spacing: .12em; color: #fff; margin: 0 0 4px; }
+.studio-plugin-strip__meta { font-size: 9px; letter-spacing: .12em; color: #888; margin: 0 0 8px; }
+.studio-plugin-strip__notify {
+  padding: 6px 10px; border: 1px solid #333; background: transparent; color: #fff;
+  font: inherit; font-size: 9px; letter-spacing: .14em; cursor: pointer;
+}
+
+/* ---------- plugin drop preview scale ------------------------------------- */
+.studio-card--meltdown { max-width: 460px; margin: 0 auto; }
+.yx-releases__vault-left { display: flex; justify-content: center; }
+.studio-card--meltdown .studio-card__visual--plugin .studio-card__plugin-img {
+  padding: clamp(12px, 1.8vw, 22px);
+}
+
 /* ---------- bottom audio preview dock ------------------------------------- */
 .yx-audio-dock {
   position: fixed;

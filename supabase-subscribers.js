@@ -24,9 +24,9 @@
 
   var RPC_PATH = "/rest/v1/rpc/subscribe_drop_subscriber";
   var TICKET_RPC_PATH = "/rest/v1/rpc/submit_support_ticket";
-  var SOURCES = ["beat", "app", "plugin"];
+  var SOURCES = ["beat", "app", "plugin", "update"];
   var SECTIONS = ["FREE BEATS", "STUDIO TOOLS"];
-  var SOURCE_SECTION = { beat: "FREE BEATS", app: "STUDIO TOOLS", plugin: "STUDIO TOOLS" };
+  var SOURCE_SECTION = { beat: "FREE BEATS", app: "STUDIO TOOLS", plugin: "STUDIO TOOLS", update: "STUDIO TOOLS" };
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
   var META_KEYS_MAX = 24;

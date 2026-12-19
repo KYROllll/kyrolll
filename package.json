@@ -8,6 +8,7 @@
     "verify:meltdown": "node scripts/verify-meltdown-release.mjs",
     "sync:claims": "node scripts/sync-exclusive-claims.mjs",
     "announce:drops": "node scripts/send-drop-announcement.mjs",
+    "inspect:subscribers": "node scripts/inspect-subscribers.mjs",
     "test:store": "node --test storefront.test.mjs",
     "test:subscribers": "node --test drop-subscribers.test.mjs"
   },

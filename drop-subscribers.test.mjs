@@ -355,7 +355,7 @@ test("the command parses a full drop announcement and defaults to a dry run", ()
   assert.throws(() => parseArgs(["--subject"]), /needs a value/);
   assert.throws(() => parseArgs(["--bogus"]), /unknown flag/);
   assert.match(subscribersUrl("https://store.supabase.co/", 0, 1000),
-    /^https:\/\/store\.supabase\.co\/rest\/v1\/drop_subscribers\?select=email&opted_in=eq\.true&order=created_at\.asc&limit=1000&offset=0$/);
+    /^https:\/\/store\.supabase\.co\/rest\/v1\/drop_subscribers\?select=email%2Csource%2Csection%2Citem_id%2Citem_title%2Cmetadata%2Cverified%2Cunsubscribed&opted_in=eq\.true&unsubscribed=eq\.false&order=created_at\.asc&limit=1000&offset=0$/);
 });
 
 test("a dry run reads the list, de-duplicates it and sends nothing", async () => {

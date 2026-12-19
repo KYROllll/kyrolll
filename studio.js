@@ -424,6 +424,85 @@
     return node ? String(node.textContent || "").trim() : "";
   }
 
+  /* A notify gate collects an address for a release or update announcement.
+     It writes to the shared subscriber register and never starts a download. */
+  function openNotifyGate(meta) {
+    if (appGate) closeAppGate(false);
+    const info = meta || {};
+    const product = info.product || "kyrolll";
+    const category = info.category || "drop_update";
+    appGateFocus = document.activeElement;
+    appGate = document.createElement("div");
+    appGate.className = "app-gate";
+    appGate.setAttribute("role", "dialog");
+    appGate.setAttribute("aria-modal", "true");
+    appGate.setAttribute("aria-labelledby", "notify-gate-title");
+    appGate.innerHTML = '<div class="app-gate__sheet gate-panel__card"></div>';
+    document.body.appendChild(appGate);
+    document.documentElement.classList.add("app-gate-open");
+    document.addEventListener("keydown", appGateEscape, true);
+    const sheet = appGate.querySelector(".app-gate__sheet");
+    sheet.innerHTML =
+      '<span class="gate-panel__kicker">' + escapeHTML(product) + '</span>' +
+      '<h2 class="gate-panel__title" id="notify-gate-title">NOTIFY ME ON RELEASE</h2>' +
+      '<p class="gate-panel__copy">ENTER YOUR EMAIL AND WE WILL TELL YOU WHEN THIS DROPS OR UPDATES.</p>' +
+      '<form class="gate-form" data-notify-form novalidate>' +
+        '<label class="gate-field"><span class="gate-field__label">EMAIL</span>' +
+          '<input class="gate-input" id="notify-gate-email" type="email" inputmode="email" autocomplete="off" spellcheck="false" placeholder="YOU@EMAIL.COM" required>' +
+        '</label>' +
+        '<label class="gate-optin"><input type="checkbox" id="notify-gate-optin">' +
+          '<span>EMAIL ME ABOUT NEW RELEASES AND UPDATES</span></label>' +
+      '</form>' +
+      '<p class="gate-error" id="notify-gate-error" role="alert" hidden></p>' +
+      '<div class="gate-panel__actions">' +
+        '<button type="button" class="kyrolll-btn kyrolll-btn--ghost" data-notify-cancel>CANCEL</button>' +
+        '<button type="button" class="kyrolll-btn" data-notify-send disabled>NOTIFY ME</button>' +
+      '</div>';
+    const input = sheet.querySelector("#notify-gate-email");
+    const optin = sheet.querySelector("#notify-gate-optin");
+    const send = sheet.querySelector("[data-notify-send]");
+    const cancel = sheet.querySelector("[data-notify-cancel]");
+    const err = sheet.querySelector("#notify-gate-error");
+    const refresh = () => {
+      const ok = isEmailAddress(String(input.value || "").trim()) && !!optin.checked;
+      send.disabled = !ok;
+      if (ok) { err.hidden = true; err.textContent = ""; }
+    };
+    if (input) input.addEventListener("input", refresh);
+    if (optin) optin.addEventListener("change", refresh);
+    if (cancel) cancel.addEventListener("click", () => closeAppGate());
+    if (send) send.addEventListener("click", async () => {
+      const email = String(input.value || "").trim();
+      if (!isEmailAddress(email) || !optin.checked) return;
+      send.disabled = true;
+      const subs = window.KYROlll_SUBSCRIBERS;
+      if (subs && typeof subs.save === "function") {
+        try {
+          await subs.save({
+            email: email,
+            source: /plugin/i.test(String(product)) ? "plugin" : "app",
+            optedIn: true,
+            verified: false,
+            section: "STUDIO TOOLS",
+            itemId: info.itemId || category,
+            itemTitle: info.itemTitle || product,
+            metadata: {
+              surface: "notify gate",
+              category: category,
+              product: product,
+              actions: ["notify me"]
+            }
+          });
+        } catch (error) { /* best effort */ }
+      }
+      sheet.innerHTML = '<p class="gate-panel__copy">YOU ARE ON THE LIST // WE WILL NOTIFY YOU ON RELEASE OR UPDATE.</p>' +
+        '<div class="gate-panel__actions"><button type="button" class="kyrolll-btn" data-notify-close>CLOSE</button></div>';
+      const closeBtn = sheet.querySelector("[data-notify-close]");
+      if (closeBtn) closeBtn.addEventListener("click", () => closeAppGate());
+    });
+    window.setTimeout(() => { try { input.focus({ preventScroll: true }); } catch (error) {} }, 40);
+  }
+
   /* One gate serves every build surface: the MANAGER desktop app and the
      MELTDOWN plugin drop. The job carries the product name and the subscriber
      context, so the two can never disagree and a plugin drop is recorded as
@@ -842,6 +921,14 @@
       if (!url) return;
       openAppGate(key, row, url);
     });
+  });
+
+  document.addEventListener("click", (event) => {
+    const notify = event.target && event.target.closest ? event.target.closest("[data-studio-notify], [data-meltdown-notify]") : null;
+    if (!notify) return;
+    const category = notify.getAttribute("data-studio-notify-category") || (notify.hasAttribute("data-meltdown-notify") ? "plugin_update" : "drop_update");
+    const product = notify.hasAttribute("data-meltdown-notify") ? "kyrolll MELTDOWN" : "kyrolll SOUL";
+    openNotifyGate({ product: product, category: category, itemId: category, itemTitle: product });
   });
 
   /* ------------------------------------------------------ all builds plaque */
