@@ -69,7 +69,6 @@ body {
   overscroll-behavior-x: none;
   isolation: isolate;
 }
-
 html, body, main, .viewport, .grid, .beat-detail, .beat-detail__content {
   overflow-x: clip !important;
   width: 100% !important;
@@ -5280,6 +5279,41 @@ html { --yx-header-h: 64px; }
   letter-spacing: .14em;
   color: #7d7d7d;
 }
+.yx-subtitle {
+  margin-top: 10px;
+  font-size: 9px;
+  line-height: 1.6;
+  letter-spacing: .22em;
+  color: #888888;
+  text-transform: uppercase;
+}
+.yx-filters {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+.yx-filter {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, .14);
+  color: #b0b0b0;
+  font-family: inherit;
+  font-size: 9px;
+  letter-spacing: .2em;
+  padding: 6px 10px;
+  cursor: pointer;
+  text-transform: uppercase;
+  transition: border-color .15s ease, color .15s ease, background .15s ease;
+}
+.yx-filter:hover {
+  border-color: rgba(255, 255, 255, .35);
+  color: #ffffff;
+}
+.yx-filter.is-active {
+  border-color: #ffffff;
+  color: #000000;
+  background: #ffffff;
+}
 .yx-grid {
   max-width: 1180px;
   margin: 0 auto;
@@ -6337,6 +6371,30 @@ html { --yx-header-h: 64px; }
   font-size: 9px;
   letter-spacing: .16em;
 }
+/* === THE BRAND PLUGIN DROP FORGED-IRON + WARM AMBER PALETTE START ===
+   The PLUGIN DROP (kyrolll MELTDOWN, MT-201) wears its own accent: forged
+   iron borders with a warm amber glow. This is the one hue-bearing surface
+   outside the brand tagline and the cyber-glitch header palette. === */
+.studio-card--meltdown,
+.studio-card--meltdown .studio-card__inner,
+.studio-card--meltdown .meltdown-lock {
+  border-color: #3a2a18;
+}
+.studio-card--meltdown .meltdown-lock__countdown,
+.studio-card--meltdown .meltdown-lock__state {
+  color: #d49a4a;
+}
+.studio-card--meltdown .studio-cta:not(:disabled) {
+  border-color: #d49a4a;
+  color: #d49a4a;
+}
+.studio-card--meltdown .studio-cta:not(:disabled):hover,
+.studio-card--meltdown .studio-cta:not(:disabled):focus-visible {
+  background: #d49a4a;
+  color: #0a0a0a;
+}
+/* === THE BRAND PLUGIN DROP FORGED-IRON + WARM AMBER PALETTE END === */
+
 /* ---------- plugin drop: strictly locked until the clock lands ------------ */
 .studio-card__plugin-img[hidden] { display: none; }
 .meltdown-lock {

@@ -279,7 +279,7 @@ const noHue = async (page, label) => {
     const bad = [];
     let inspected = 0;
     document.querySelectorAll('*').forEach(el => {
-      if (el.closest('.brand-tagline, .yx-title, .site-nav__link')) return;
+      if (el.closest('.brand-tagline, .yx-title, .site-nav__link, .studio-card--meltdown')) return;
       const cs = getComputedStyle(el);
       inspected += 1;
       plain.forEach(prop => runs(cs[prop]).forEach(rgb => {
