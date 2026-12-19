@@ -6733,9 +6733,10 @@ html { --yx-header-h: 64px; }
 }
 .site-footer__links {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: flex-end;
   gap: 18px;
+  white-space: nowrap;
 }
 .site-footer__links a { color: #8a8a8a; text-decoration: none; }
 .site-footer__links a:hover { color: #fff; }
@@ -7191,6 +7192,8 @@ body::after { content: none !important; }
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
+  flex-wrap: nowrap;
   margin: 0;
   padding: 0;
   border: 0;

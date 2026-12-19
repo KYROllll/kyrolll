@@ -46,7 +46,7 @@
       + '    <div class="support-field">'
       + '      <label class="support-label" for="support-email">YOUR EMAIL</label>'
       + '      <input class="support-input" id="support-email" name="email" type="email" inputmode="email"'
-      + ' autocomplete="email" placeholder="YOU@STUDIO.COM" maxlength="160" required>'
+      + ' autocomplete="email" placeholder="artist@example.com" maxlength="160" required>'
       + "    </div>"
       + '    <div class="support-field">'
       + '      <label class="support-label" for="support-subject">SUBJECT</label>'
