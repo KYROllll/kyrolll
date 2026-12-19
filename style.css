@@ -5126,6 +5126,7 @@ html { --yx-header-h: 64px; }
   display: flex;
   align-items: center;
   gap: clamp(12px, 2vw, 20px);
+  white-space: nowrap;
 }
 .site-header__support {
   padding: 8px 0;
@@ -6534,7 +6535,7 @@ html { --yx-header-h: 64px; }
 }
 .studio-unblock {
   display: grid;
-  grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: clamp(20px, 3vw, 42px);
   max-width: 1180px;
   margin: clamp(32px, 4.6vw, 60px) auto 0;
@@ -6557,6 +6558,8 @@ html { --yx-header-h: 64px; }
   font-weight: 700;
   line-height: .96;
   letter-spacing: -.02em;
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 .studio-unblock__copy {
   max-width: 52ch;
@@ -6617,7 +6620,7 @@ html { --yx-header-h: 64px; }
   line-height: 1.7;
   letter-spacing: .02em;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
   text-transform: none;
   font-variant-ligatures: none;
 }
@@ -6711,7 +6714,7 @@ html { --yx-header-h: 64px; }
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 24px;
-  align-items: start;
+  align-items: center;
 }
 .yx-releases__vault-left { min-width: 0; }
 .yx-releases__vault-right {
@@ -6769,7 +6772,7 @@ html { --yx-header-h: 64px; }
 /* ---------- studio tools 2-column layout ---------------------------------- */
 .yx-tools__layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }
