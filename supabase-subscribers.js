@@ -9,6 +9,10 @@
      `FREE BEATS` with the beat as its item; the kyrolll MANAGER / plug-in gate
      records `source: "app"` (or `"plugin"`) in `STUDIO TOOLS` with the build as
      its item.
+   * `subscriber_interests` — the append-only interest/event log, linked to the
+     one `drop_subscribers` row by subscriber id and address. Written through
+     the `record_subscriber_interest` RPC after a subscriber save succeeds; a
+     `save()` call with an `interest` object performs both writes.
    * `support_tickets` — one row per support-desk message, written through the
      `submit_support_ticket` RPC. A ticket never touches the subscriber table.
 
@@ -16,15 +20,21 @@
    address is persisted and a failure never blocks a download — the caller
    treats the write as best-effort.
 
-   Exposes window.KYROlll_SUBSCRIBERS = { save, submitTicket, ticketPayload,
-   normalizeEmail, normalizeSource, normalizeSection, cleanMetadata,
-   payloadFor, isConfigured, endpointUrl, ticketEndpointUrl }. */
+   Exposes window.KYROlll_SUBSCRIBERS = { save, recordInterest, interestPayload,
+   submitTicket, ticketPayload, normalizeEmail, normalizeSource,
+   normalizeInterestType, normalizeInterestSource, normalizeSection,
+   cleanMetadata, payloadFor, isConfigured, endpointUrl, interestEndpointUrl,
+   ticketEndpointUrl }. */
 (function () {
   "use strict";
 
   var RPC_PATH = "/rest/v1/rpc/subscribe_drop_subscriber";
+  var INTEREST_RPC_PATH = "/rest/v1/rpc/record_subscriber_interest";
   var TICKET_RPC_PATH = "/rest/v1/rpc/submit_support_ticket";
   var SOURCES = ["beat", "app", "plugin", "update"];
+  var INTEREST_TYPES = ["beat", "plugin", "app_download", "update"];
+  var INTEREST_SOURCES = ["tools", "drop", "beats", "manager", "update"];
+  var INTEREST_DEFAULT_SOURCE = { beat: "beats", plugin: "drop", app_download: "manager", update: "update" };
   var SECTIONS = ["FREE BEATS", "STUDIO TOOLS"];
   var SOURCE_SECTION = { beat: "FREE BEATS", app: "STUDIO TOOLS", plugin: "STUDIO TOOLS", update: "STUDIO TOOLS" };
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -55,6 +65,10 @@
     return urlFor(RPC_PATH);
   }
 
+  function interestEndpointUrl() {
+    return urlFor(INTEREST_RPC_PATH);
+  }
+
   function ticketEndpointUrl() {
     return urlFor(TICKET_RPC_PATH);
   }
@@ -66,6 +80,17 @@
   function normalizeSource(value) {
     var source = String(value == null ? "" : value).trim().toLowerCase();
     return SOURCES.indexOf(source) === -1 ? "" : source;
+  }
+
+  function normalizeInterestType(value) {
+    var type = String(value == null ? "" : value).trim().toLowerCase();
+    return INTEREST_TYPES.indexOf(type) === -1 ? "" : type;
+  }
+
+  function normalizeInterestSource(value, interestType) {
+    var source = String(value == null ? "" : value).trim().toLowerCase();
+    if (INTEREST_SOURCES.indexOf(source) !== -1) return source;
+    return INTEREST_DEFAULT_SOURCE[normalizeInterestType(interestType)] || "";
   }
 
   /* The store section a submission belongs to. An explicit value wins when it
@@ -133,6 +158,22 @@
     };
   }
 
+  /* The RPC arguments for one interest/event log row. `subscriber_id` is
+     resolved server-side from the email so the row always links to the one
+     consent/opt-out record in drop_subscribers. */
+  function interestPayload(entry) {
+    var item = entry || {};
+    var type = normalizeInterestType(item.interestType != null ? item.interestType : item.type);
+    return {
+      p_email: normalizeEmail(item.email),
+      p_interest_type: type,
+      p_item_slug: String(item.itemSlug != null ? item.itemSlug : (item.slug != null ? item.slug : "")).trim().toLowerCase().slice(0, 200),
+      p_item_name: String(item.itemName != null ? item.itemName : (item.name != null ? item.name : "")).trim().slice(0, 200),
+      p_source: normalizeInterestSource(item.source, type) || "update",
+      p_metadata: cleanMetadata(item.metadata)
+    };
+  }
+
   /* The RPC arguments for one support ticket. The desk's three core fields are
      always present; `context` is optional detail. There is no name: the form
      never asks for one, so the table does not store one. */
@@ -179,9 +220,32 @@
     });
   }
 
+  /* Append one interest event for an already-recorded subscriber. Best-effort
+     like save(): resolves to { ok: true } or { ok: false, skipped: true }
+     when there is nothing valid to send; it never rejects. */
+  function recordInterest(entry) {
+    var item = entry || {};
+    if (!isConfigured()) {
+      return Promise.resolve({ ok: false, skipped: true, reason: "supabase not configured" });
+    }
+    var payload = interestPayload(item);
+    if (!EMAIL_RE.test(payload.p_email)) {
+      return Promise.resolve({ ok: false, skipped: true, reason: "invalid email" });
+    }
+    if (!payload.p_interest_type) {
+      return Promise.resolve({ ok: false, skipped: true, reason: "invalid interest type" });
+    }
+    if (!payload.p_item_slug) {
+      return Promise.resolve({ ok: false, skipped: true, reason: "invalid item slug" });
+    }
+    return rpc(INTEREST_RPC_PATH, payload);
+  }
+
   /* Best-effort. Resolves to { ok: true } on a 2xx, { ok: false, skipped: true }
      when there is nothing to send (no Supabase, no valid address or no opt-in),
-     and { ok: false, error } on a refused request. It never rejects. */
+     and { ok: false, error } on a refused request. It never rejects. An
+     optional `interest` object is logged after the subscriber write succeeds;
+     an interest failure never changes the save result. */
   function save(entry) {
     var item = entry || {};
     if (item.optedIn === false) {
@@ -194,7 +258,22 @@
     if (!EMAIL_RE.test(payload.p_email)) {
       return Promise.resolve({ ok: false, skipped: true, reason: "invalid email" });
     }
-    return rpc(RPC_PATH, payload);
+    var saved = rpc(RPC_PATH, payload);
+    if (!item.interest) return saved;
+    return saved.then(function (result) {
+      if (!result || !result.ok) return result;
+      var interest = {};
+      if (typeof item.interest === "object") {
+        for (var key in item.interest) {
+          if (Object.prototype.hasOwnProperty.call(item.interest, key)) interest[key] = item.interest[key];
+        }
+      }
+      interest.email = payload.p_email;
+      if (!interest.metadata && payload.p_metadata && Object.keys(payload.p_metadata).length) {
+        interest.metadata = payload.p_metadata;
+      }
+      return recordInterest(interest).then(function () { return result; });
+    });
   }
 
   /* Best-effort too: a ticket that cannot reach Supabase answers
@@ -218,15 +297,20 @@
 
   window.KYROlll_SUBSCRIBERS = {
     save: save,
+    recordInterest: recordInterest,
+    interestPayload: interestPayload,
     submitTicket: submitTicket,
     ticketPayload: ticketPayload,
     normalizeEmail: normalizeEmail,
     normalizeSource: normalizeSource,
+    normalizeInterestType: normalizeInterestType,
+    normalizeInterestSource: normalizeInterestSource,
     normalizeSection: normalizeSection,
     cleanMetadata: cleanMetadata,
     payloadFor: payloadFor,
     isConfigured: isConfigured,
     endpointUrl: endpointUrl,
+    interestEndpointUrl: interestEndpointUrl,
     ticketEndpointUrl: ticketEndpointUrl
   };
 })();

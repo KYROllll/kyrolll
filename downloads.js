@@ -2106,7 +2106,8 @@
         section: extra.section,
         itemId: extra.itemId,
         itemTitle: extra.itemTitle,
-        metadata: extra.metadata
+        metadata: extra.metadata,
+        interest: extra.interest
       })).catch(() => { /* the record is never a gate on the files */ });
     } catch (e) { /* the record is never a gate on the files */ }
   }
@@ -2119,6 +2120,17 @@
       section: "FREE BEATS",
       itemId: beat && beat.id,
       itemTitle: beat && beat.title,
+      interest: {
+        type: "beat",
+        slug: (beat && (beat.slug || beat.id)) || "",
+        name: (beat && beat.title) || "",
+        source: "beats",
+        metadata: {
+          surface: "beat gate",
+          beatId: beat && beat.id,
+          package: pack && pack.id
+        }
+      },
       metadata: {
         surface: "beat gate",
         beat: {

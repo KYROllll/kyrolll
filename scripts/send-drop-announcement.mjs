@@ -19,6 +19,12 @@
 
    Flags:
      --type beat|plugin     Which catalog the drop belongs to (default: beat)
+     --category NAME        Subscriber category: all|beats|apps|plugins|updates
+     --interest-type KIND   Only subscribers with this interest event:
+                            beat|plugin|app_download|update
+     --item-slug SLUG       Only subscribers interested in this exact item
+                            (e.g. meltdown-mt-201, kyrolll-soul, a beat slug)
+     --verified-only        Only verified addresses
      --subject "..."        Email subject line
      --summary "..."        One or two short sentences
      --url "https://..."    Where the email points
@@ -36,6 +42,7 @@ import { pathToFileURL } from "node:url";
 export const RESEND_BATCH_MAX = 100;
 export const SUPABASE_PAGE_SIZE = 1000;
 export const SOURCES = ["beat", "plugin"];
+export const INTEREST_TYPES = ["beat", "plugin", "app_download", "update"];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const RESEND_BATCH_URL = "https://api.resend.com/emails/batch";
 
@@ -150,7 +157,7 @@ export function buildAnnouncement(input) {
 export function parseArgs(argv) {
   const args = {
     type: "beat", subject: "", summary: "", url: "", from: "",
-    category: "all", verifiedOnly: false,
+    category: "all", interestType: "", itemSlug: "", verifiedOnly: false,
     batchSize: RESEND_BATCH_MAX, limit: 0, yes: false, dryRun: false
   };
   const list = argv || [];
@@ -169,6 +176,17 @@ export function parseArgs(argv) {
       case "--url": args.url = next(); break;
       case "--from": args.from = next(); break;
       case "--category": args.category = next().toLowerCase(); break;
+      case "--interest-type":
+      case "--interest": {
+        const type = next().trim().toLowerCase();
+        if (INTEREST_TYPES.indexOf(type) === -1) {
+          throw new Error(`interest type must be one of: ${INTEREST_TYPES.join(", ")}`);
+        }
+        args.interestType = type;
+        break;
+      }
+      case "--item-slug":
+      case "--item": args.itemSlug = next().trim().toLowerCase(); break;
       case "--verified-only": args.verifiedOnly = true; break;
       case "--batch-size": args.batchSize = Number(next()); break;
       case "--limit": args.limit = Number(next()); break;
@@ -198,6 +216,68 @@ export function subscribersUrl(baseUrl, offset, pageSize, options) {
   return `${base}/rest/v1/drop_subscribers?${params.toString()}`;
 }
 
+/* The interest log query for targeted sends. A row is one interest event
+   linked to the subscriber; the sender intersects its emails with the
+   opted-in, not-unsubscribed subscriber rows below. */
+export function interestsUrl(baseUrl, offset, pageSize, options) {
+  const opts = options || {};
+  const base = String(baseUrl || "").replace(/\/+$/, "");
+  if (!/^https?:\/\//i.test(base)) throw new Error("SUPABASE_URL must be an http(s) URL");
+  const params = new URLSearchParams({
+    select: "email,interest_type,item_slug,created_at",
+    order: "created_at.asc",
+    limit: String(pageSize),
+    offset: String(offset)
+  });
+  if (opts.interestType) params.set("interest_type", `eq.${String(opts.interestType).trim().toLowerCase()}`);
+  if (opts.itemSlug) params.set("item_slug", `eq.${String(opts.itemSlug).trim().toLowerCase()}`);
+  return `${base}/rest/v1/subscriber_interests?${params.toString()}`;
+}
+
+export function matchesInterestRow(row, options) {
+  const opts = options || {};
+  if (!row || typeof row !== "object") return false;
+  if (!EMAIL_RE.test(normalizeEmail(row.email))) return false;
+  const type = String(row.interest_type || "").trim().toLowerCase();
+  const slug = String(row.item_slug || "").trim().toLowerCase();
+  if (opts.interestType && type !== String(opts.interestType).trim().toLowerCase()) return false;
+  if (opts.itemSlug && slug !== String(opts.itemSlug).trim().toLowerCase()) return false;
+  return true;
+}
+
+/* Read every interest event matching the target filters, page by page, and
+   return the set of interested addresses. Returns null when no target filter
+   is active so an ordinary broadcast never touches the interest table. */
+export async function fetchInterestEmails(options) {
+  const opts = options || {};
+  const interestType = String(opts.interestType || "").trim().toLowerCase();
+  const itemSlug = String(opts.itemSlug || "").trim().toLowerCase();
+  if (!interestType && !itemSlug) return null;
+  const fetchImpl = opts.fetchImpl || fetch;
+  const pageSize = Math.max(1, Math.min(SUPABASE_PAGE_SIZE, Number(opts.pageSize) || SUPABASE_PAGE_SIZE));
+  const emails = new Set();
+  for (let offset = 0; ; offset += pageSize) {
+    const res = await fetchImpl(interestsUrl(opts.supabaseUrl, offset, pageSize, { interestType, itemSlug }), {
+      headers: {
+        apikey: String(opts.serviceKey || ""),
+        Authorization: `Bearer ${String(opts.serviceKey || "")}`,
+        Accept: "application/json"
+      }
+    });
+    if (!res || !res.ok) {
+      const body = res && typeof res.text === "function" ? await res.text().catch(() => "") : "";
+      throw new Error(`interest read failed: HTTP ${res ? res.status : 0} ${body}`.trim());
+    }
+    const page = await res.json();
+    if (!Array.isArray(page) || page.length === 0) break;
+    for (const row of page) {
+      if (matchesInterestRow(row, { interestType, itemSlug })) emails.add(normalizeEmail(row.email));
+    }
+    if (page.length < pageSize) break;
+  }
+  return emails;
+}
+
 /* Read every opted-in address, page by page. The service-role key bypasses RLS
    and is the only reader of the list. */
 export async function fetchSubscribers(options) {
@@ -224,7 +304,13 @@ export async function fetchSubscribers(options) {
     rows.push(...page);
     if (page.length < pageSize) break;
   }
-  const filtered = rows.filter((row) => matchesCategory(row, opts.category || "all"));
+  const targetEmails = opts.targetEmails instanceof Set ? opts.targetEmails : null;
+  const filtered = rows.filter((row) => {
+    if (!row || typeof row !== "object") return false;
+    if (row.opted_in === false || row.unsubscribed === true) return false;
+    if (targetEmails && !targetEmails.has(normalizeEmail(row.email))) return false;
+    return matchesCategory(row, opts.category || "all");
+  });
   return filtered.slice(0, limit);
 }
 
@@ -289,6 +375,16 @@ export async function runAnnouncement(options) {
   const fetchImpl = opts.fetchImpl || fetch;
   const log = opts.log || (() => {});
   const announcement = opts.announcement || buildAnnouncement(opts);
+  const interestType = String(opts.interestType || "").trim().toLowerCase();
+  const itemSlug = String(opts.itemSlug || "").trim().toLowerCase();
+  const targetEmails = await fetchInterestEmails({
+    supabaseUrl: opts.supabaseUrl,
+    serviceKey: opts.serviceKey,
+    pageSize: opts.pageSize,
+    interestType,
+    itemSlug,
+    fetchImpl
+  });
   const rows = await fetchSubscribers({
     supabaseUrl: opts.supabaseUrl,
     serviceKey: opts.serviceKey,
@@ -296,6 +392,7 @@ export async function runAnnouncement(options) {
     limit: opts.limit,
     category: opts.category,
     verifiedOnly: opts.verifiedOnly,
+    targetEmails,
     fetchImpl
   });
   const emails = dedupeEmails(rows);
@@ -312,6 +409,10 @@ export async function runAnnouncement(options) {
   log(`subject: ${plan.subject}`);
   log(`type: ${plan.type}`);
   log(`url: ${plan.url}`);
+  if (interestType || itemSlug || opts.category) {
+    log(`target: interest_type=${interestType || "*"} item_slug=${itemSlug || "*"} category=${opts.category || "all"}`);
+  }
+  if (targetEmails) log(`interest matches: ${targetEmails.size} address(es) before consent/unsubscribe filter`);
   log(`recipients: ${plan.recipients} (deduplicated)`);
   log(`batches: ${plan.batches} x up to ${plan.batchSize}`);
   emails.slice(0, 3).forEach((email) => log(`  sample: ${maskEmail(email)}`));
@@ -355,6 +456,8 @@ async function main() {
     result = await runAnnouncement({
       type: args.type,
       category: args.category,
+      interestType: args.interestType,
+      itemSlug: args.itemSlug,
       verifiedOnly: args.verifiedOnly,
       subject: args.subject,
       summary: args.summary,

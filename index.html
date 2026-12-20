@@ -29,7 +29,7 @@
   </script>
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=2">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=2">
-  <link rel="stylesheet" href="style.css?v=262">
+  <link rel="stylesheet" href="style.css?v=263">
   <script src="header-offset.js?v=2" defer></script>
 </head>
 <body>
@@ -217,44 +217,46 @@
       </article>
 
       </div>
-        <aside class="studio-unblock" aria-labelledby="studio-unblock-title">
-        <div class="studio-unblock__intro">
-          <p class="studio-unblock__kicker">macOS // FIRST LAUNCH</p>
-          <h2 class="studio-unblock__title" id="studio-unblock-title">UNBLOCK IN ONE COMMAND</h2>
-          <p class="studio-unblock__copy">macOS QUARANTINES APPS DOWNLOADED OUTSIDE THE APP STORE. DRAG <span class="brand-name">kyrolll MANAGER</span> INTO APPLICATIONS, THEN RUN THE COMMAND ONCE — THE APP OPENS AND STAYS CLEAN.</p>
+        <div class="yx-tools__layout-side">
+        <section class="studio-plugin-strip" aria-labelledby="studio-plugin-strip-title">
+          <div class="studio-plugin-strip__head">
+            <p class="studio-plugin-strip__kicker">PLUGIN CATALOG</p>
+            <h2 class="studio-plugin-strip__title" id="studio-plugin-strip-title">COMPACT PLUGIN STRIP</h2>
+          </div>
+          <div class="studio-plugin-strip__row">
+            <article class="studio-plugin-strip__card">
+              <img src="assets/studio/kyrolll-soul-plugin.webp?v=2" alt="kyrolll SOUL plug-in interface" width="948" height="1144" loading="lazy" decoding="async">
+              <div>
+                <p class="studio-plugin-strip__name">kyrolll SOUL</p>
+                <p class="studio-plugin-strip__meta">AU + VST3 · V<span data-studio-plugin-version>1.4.0</span></p>
+                <button class="studio-plugin-strip__notify" type="button" data-studio-notify data-studio-notify-category="plugin_update">NOTIFY ME ON UPDATES</button>
+              </div>
+            </article>
+          </div>
+        </section>
+        <aside class="studio-unblock studio-unblock--bar" aria-labelledby="studio-unblock-title">
+          <div class="studio-unblock__intro">
+            <p class="studio-unblock__kicker">macOS // FIRST LAUNCH</p>
+            <h2 class="studio-unblock__title" id="studio-unblock-title">UNBLOCK IN ONE COMMAND</h2>
+            <p class="studio-unblock__copy">macOS QUARANTINES APPS DOWNLOADED OUTSIDE THE APP STORE. DRAG <span class="brand-name">kyrolll MANAGER</span> INTO APPLICATIONS, THEN RUN THE COMMAND ONCE — THE APP OPENS AND STAYS CLEAN.</p>
+          </div>
+          <ol class="studio-steps">
+            <li><span>01</span><p>OPEN THE .DMG AND DRAG <b>kyrolll MANAGER</b> INTO <b>APPLICATIONS</b>.</p></li>
+            <li><span>02</span><p>OPEN <b>TERMINAL</b> — PRESS <kbd>⌘</kbd> <kbd>SPACE</kbd>, TYPE <b>TERMINAL</b>, PRESS RETURN.</p></li>
+            <li><span>03</span><p>PASTE THE COMMAND BELOW AND PRESS RETURN. THE APP OPENS.</p></li>
+          </ol>
+          <div class="studio-command">
+            <code class="studio-command__code" data-studio-command>xattr -dr com.apple.quarantine "/Applications/kyrolll"* &amp;&amp; open -a "/Applications/kyrolll MANAGER.app"</code>
+            <button class="studio-command__copy" type="button" data-studio-copy aria-describedby="studio-copy-status">
+              <span class="studio-command__copy-icon" aria-hidden="true">⧉</span>
+              <span data-studio-copy-label>COPY COMMAND</span>
+            </button>
+            <p class="studio-command__status" id="studio-copy-status" data-studio-copy-status role="status" aria-live="polite">ONE CLICK — READY TO PASTE IN TERMINAL</p>
+          </div>
+          <p class="studio-unblock__note">THE COMMAND CLEARS APPLE'S QUARANTINE FLAG ON <b>kyrolll MANAGER</b> AND OPENS IT. YOU ONLY NEED IT ONCE.</p>
+        </aside>
         </div>
-        <ol class="studio-steps">
-          <li><span>01</span><p>OPEN THE .DMG AND DRAG <b>kyrolll MANAGER</b> INTO <b>APPLICATIONS</b>.</p></li>
-          <li><span>02</span><p>OPEN <b>TERMINAL</b> — PRESS <kbd>⌘</kbd> <kbd>SPACE</kbd>, TYPE <b>TERMINAL</b>, PRESS RETURN.</p></li>
-          <li><span>03</span><p>PASTE THE COMMAND BELOW AND PRESS RETURN. THE APP OPENS.</p></li>
-        </ol>
-        <div class="studio-command">
-          <code class="studio-command__code" data-studio-command>xattr -dr com.apple.quarantine "/Applications/kyrolll"* &amp;&amp; open -a "/Applications/kyrolll MANAGER.app"</code>
-          <button class="studio-command__copy" type="button" data-studio-copy aria-describedby="studio-copy-status">
-            <span class="studio-command__copy-icon" aria-hidden="true">⧉</span>
-            <span data-studio-copy-label>COPY COMMAND</span>
-          </button>
-          <p class="studio-command__status" id="studio-copy-status" data-studio-copy-status role="status" aria-live="polite">ONE CLICK — READY TO PASTE IN TERMINAL</p>
-        </div>
-        <p class="studio-unblock__note">THE COMMAND CLEARS APPLE'S QUARANTINE FLAG ON <b>kyrolll MANAGER</b> AND OPENS IT. YOU ONLY NEED IT ONCE.</p>
-      </aside>
       </div>
-      <section class="studio-plugin-strip" aria-labelledby="studio-plugin-strip-title">
-        <div class="studio-plugin-strip__head">
-          <p class="studio-plugin-strip__kicker">PLUGIN CATALOG</p>
-          <h2 class="studio-plugin-strip__title" id="studio-plugin-strip-title">COMPACT PLUGIN STRIP</h2>
-        </div>
-        <div class="studio-plugin-strip__row">
-          <article class="studio-plugin-strip__card">
-            <img src="assets/studio/kyrolll-soul-plugin.webp?v=2" alt="kyrolll SOUL plug-in interface" width="948" height="1144" loading="lazy" decoding="async">
-            <div>
-              <p class="studio-plugin-strip__name">kyrolll SOUL</p>
-              <p class="studio-plugin-strip__meta">AU + VST3 · V<span data-studio-plugin-version>1.4.0</span></p>
-              <button class="studio-plugin-strip__notify" type="button" data-studio-notify data-studio-notify-category="plugin_update">NOTIFY ME ON UPDATES</button>
-            </div>
-          </article>
-        </div>
-      </section>
       <p class="yx-home__foot"><span>02</span> PRODUCTS <span>/</span> RECORDS, PLUG-INS &amp; SOFTWARE — MADE BY <span class="brand-name">kyrolll</span></p>
     </section>
 
@@ -506,13 +508,13 @@
   <script src="flower-spinner.js?v=5"></script>
   <script src="supabase-config.js?v=4"></script>
   <script src="supabase-auth.js?v=3"></script>
-  <script src="supabase-subscribers.js?v=5"></script>
-  <script src="downloads.js?v=82"></script>
+  <script src="supabase-subscribers.js?v=6"></script>
+  <script src="downloads.js?v=83"></script>
   <script src="license-pdf.js?v=41"></script>
   <script src="preview-player.js?v=13"></script>
   <script src="script.js?v=97"></script>
   <script src="storefront.js?v=26"></script>
-  <script src="studio.js?v=23"></script>
+  <script src="studio.js?v=24"></script>
   <script src="holiday.js?v=6"></script>
   <script src="vinyl-deck.js?v=2"></script>
   <script src="entry-screen.js?v=3"></script>

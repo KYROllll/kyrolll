@@ -69,6 +69,51 @@
     return month ? `${match[3]} ${month} ${match[1]}` : "";
   }
 
+  /* The plugin drop (MT-201) has its own identity so its release alert never
+     shares copy, badge or an interest row with general plug-in/app updates. */
+  const PLUGIN_DROP_FALLBACK = {
+    id: "MT-201",
+    slug: "meltdown",
+    name: "kyrolll MELTDOWN",
+    shortName: "MELTDOWN",
+    model: "MT-201",
+    version: "1.0.0",
+    releaseDate: "2026-12-25",
+    formats: ["AU", "VST3"],
+    platforms: ["MACOS UNIVERSAL", "WINDOWS X64"]
+  };
+
+  function pluginDropInfo() {
+    return window.KYROlll_PLUGIN_DROP || PLUGIN_DROP_FALLBACK;
+  }
+
+  function pluginDropSlug() {
+    const drop = pluginDropInfo();
+    const base = String(drop.slug || drop.shortName || "meltdown").trim().toLowerCase();
+    const model = String(drop.model || drop.id || "mt-201").trim().toLowerCase();
+    return `${base}-${model}`;
+  }
+
+  function pluginDropDateLabel(drop) {
+    const info = drop || pluginDropInfo();
+    return formatDate(info.releaseDate) || "25 DEC 2026";
+  }
+
+  function pluginDropIdentity(drop) {
+    const info = drop || pluginDropInfo();
+    const id = String(info.id || info.model || "MT-201").trim();
+    const name = String(info.name || "kyrolll MELTDOWN").trim();
+    return {
+      id: id,
+      name: name,
+      slug: pluginDropSlug(),
+      version: String(info.version || "1.0.0"),
+      date: pluginDropDateLabel(info),
+      formats: Array.isArray(info.formats) ? info.formats.join(" · ") : String(info.formats || "AU · VST3"),
+      platforms: Array.isArray(info.platforms) ? info.platforms.join(" · ") : String(info.platforms || "MACOS UNIVERSAL · WINDOWS X64")
+    };
+  }
+
   function isNewer(candidate, current) {
     if (!candidate) return false;
     if (!current) return true;
@@ -424,13 +469,116 @@
     return node ? String(node.textContent || "").trim() : "";
   }
 
-  /* A notify gate collects an address for a release or update announcement.
-     It writes to the shared subscriber register and never starts a download. */
-  function openNotifyGate(meta) {
-    if (appGate) closeAppGate(false);
+  /* Every notify surface carries its own copy, badge and interest row.
+     The MELTDOWN plugin drop shows its drop id (MT-201) and release date and
+     records a drop-specific opt-in, separate from the SOUL plug-in update
+     strip and from the MANAGER app gate. */
+  function dropNotifyMeta() {
+    const info = pluginDropIdentity();
+    const upperName = String(info.name || "kyrolll MELTDOWN").toUpperCase();
+    const skin = upperName.replace(/^KYROLLL\s+/, "");
+    return {
+      source: "plugin",
+      sectionName: "STUDIO TOOLS",
+      surface: "drop notify gate",
+      category: "plugin_drop",
+      kicker: "kyrolll " + skin + " · " + info.id,
+      badge: "PLUGIN DROP // " + info.id,
+      badgeNote: "RELEASES " + info.date + " · " + info.formats,
+      title: "NOTIFY ME ON RELEASE",
+      copy: "ENTER YOUR EMAIL AND WE WILL TELL YOU THE MOMENT " + upperName + " (" + info.id + ") RELEASES ON " + info.date + ".",
+      optin: "EMAIL ME ABOUT THE " + info.id + " PLUGIN DROP — RELEASE ALERTS ONLY, NOT GENERAL UPDATES",
+      sendLabel: "NOTIFY ME",
+      success: "YOU ARE ON THE LIST // WE WILL NOTIFY YOU WHEN " + info.id + " RELEASES.",
+      itemId: info.slug,
+      itemTitle: info.name + " (" + info.id + ")",
+      interestType: "plugin",
+      itemSlug: info.slug,
+      itemName: info.name,
+      interestSource: "drop",
+      metadata: {
+        surface: "drop notify gate",
+        category: "plugin_drop",
+        product: info.name,
+        dropId: info.id,
+        release: info.date,
+        itemSlug: info.slug,
+        actions: ["notify me"]
+      }
+    };
+  }
+
+  function pluginUpdateNotifyMeta() {
+    const product = "kyrolll SOUL";
+    const slug = "kyrolll-soul";
+    return {
+      source: "update",
+      sectionName: "STUDIO TOOLS",
+      surface: "plugin update notify gate",
+      category: "plugin_update",
+      kicker: "kyrolll SOUL · PLUG-IN UPDATES",
+      badge: "PLUG-IN UPDATES // kyrolll SOUL",
+      badgeNote: "VERSION AND COMPATIBILITY UPDATES",
+      title: "NOTIFY ME ON UPDATES",
+      copy: "ENTER YOUR EMAIL AND WE WILL TELL YOU WHEN kyrolll SOUL UPDATES.",
+      optin: "EMAIL ME ABOUT kyrolll SOUL PLUG-IN UPDATES",
+      sendLabel: "NOTIFY ME",
+      success: "YOU ARE ON THE LIST // WE WILL NOTIFY YOU WHEN kyrolll SOUL UPDATES.",
+      itemId: slug,
+      itemTitle: product,
+      interestType: "update",
+      itemSlug: slug,
+      itemName: product,
+      interestSource: "tools",
+      metadata: {
+        surface: "plugin update notify gate",
+        category: "plugin_update",
+        product: product,
+        itemSlug: slug,
+        actions: ["notify me"]
+      }
+    };
+  }
+
+  function defaultNotifyMeta(meta) {
     const info = meta || {};
     const product = info.product || "kyrolll";
     const category = info.category || "drop_update";
+    const type = category.indexOf("plugin") === 0 ? "plugin" : "update";
+    return {
+      source: type === "plugin" ? "plugin" : "update",
+      sectionName: "STUDIO TOOLS",
+      surface: "notify gate",
+      category: category,
+      kicker: product,
+      badge: category.toUpperCase().replace(/_/g, " "),
+      badgeNote: "",
+      title: "NOTIFY ME ON RELEASE",
+      copy: "ENTER YOUR EMAIL AND WE WILL TELL YOU WHEN THIS DROPS OR UPDATES.",
+      optin: "EMAIL ME ABOUT NEW RELEASES AND UPDATES",
+      sendLabel: "NOTIFY ME",
+      success: "YOU ARE ON THE LIST // WE WILL NOTIFY YOU ON RELEASE OR UPDATE.",
+      itemId: info.itemId || category,
+      itemTitle: info.itemTitle || product,
+      interestType: type,
+      itemSlug: String(info.itemId || category).trim().toLowerCase(),
+      itemName: product,
+      interestSource: type === "plugin" ? "drop" : "update",
+      metadata: {
+        surface: "notify gate",
+        category: category,
+        product: product,
+        actions: ["notify me"]
+      }
+    };
+  }
+
+  /* A notify gate collects an address for a release or update announcement.
+     It writes to the shared subscriber register (with the surface's interest
+     row) and never starts a download. */
+  function openNotifyGate(meta) {
+    if (appGate) closeAppGate(false);
+    const info = meta || {};
     appGateFocus = document.activeElement;
     appGate = document.createElement("div");
     appGate.className = "app-gate";
@@ -443,20 +591,24 @@
     document.addEventListener("keydown", appGateEscape, true);
     const sheet = appGate.querySelector(".app-gate__sheet");
     sheet.innerHTML =
-      '<span class="gate-panel__kicker">' + escapeHTML(product) + '</span>' +
-      '<h2 class="gate-panel__title" id="notify-gate-title">NOTIFY ME ON RELEASE</h2>' +
-      '<p class="gate-panel__copy">ENTER YOUR EMAIL AND WE WILL TELL YOU WHEN THIS DROPS OR UPDATES.</p>' +
+      '<span class="gate-panel__kicker">' + escapeHTML(info.kicker || "kyrolll") + '</span>' +
+      '<p class="notify-gate__badge" data-notify-badge>' +
+        '<strong data-notify-badge-id>' + escapeHTML(info.badge || "") + '</strong>' +
+        (info.badgeNote ? '<span data-notify-badge-note>' + escapeHTML(info.badgeNote) + '</span>' : '') +
+      '</p>' +
+      '<h2 class="gate-panel__title" id="notify-gate-title">' + escapeHTML(info.title || "NOTIFY ME ON RELEASE") + '</h2>' +
+      '<p class="gate-panel__copy">' + escapeHTML(info.copy || "ENTER YOUR EMAIL AND WE WILL TELL YOU WHEN THIS DROPS OR UPDATES.") + '</p>' +
       '<form class="gate-form" data-notify-form novalidate>' +
         '<label class="gate-field"><span class="gate-field__label">EMAIL</span>' +
           '<input class="gate-input" id="notify-gate-email" type="email" inputmode="email" autocomplete="off" spellcheck="false" placeholder="YOU@EMAIL.COM" required>' +
         '</label>' +
         '<label class="gate-optin"><input type="checkbox" id="notify-gate-optin">' +
-          '<span>EMAIL ME ABOUT NEW RELEASES AND UPDATES</span></label>' +
+          '<span>' + escapeHTML(info.optin || "EMAIL ME ABOUT NEW RELEASES AND UPDATES") + '</span></label>' +
       '</form>' +
       '<p class="gate-error" id="notify-gate-error" role="alert" hidden></p>' +
       '<div class="gate-panel__actions">' +
         '<button type="button" class="kyrolll-btn kyrolll-btn--ghost" data-notify-cancel>CANCEL</button>' +
-        '<button type="button" class="kyrolll-btn" data-notify-send disabled>NOTIFY ME</button>' +
+        '<button type="button" class="kyrolll-btn" data-notify-send disabled>' + escapeHTML(info.sendLabel || "NOTIFY ME") + '</button>' +
       '</div>';
     const input = sheet.querySelector("#notify-gate-email");
     const optin = sheet.querySelector("#notify-gate-optin");
@@ -480,22 +632,29 @@
         try {
           await subs.save({
             email: email,
-            source: /plugin/i.test(String(product)) ? "plugin" : "app",
+            source: info.source || "update",
             optedIn: true,
             verified: false,
-            section: "STUDIO TOOLS",
-            itemId: info.itemId || category,
-            itemTitle: info.itemTitle || product,
-            metadata: {
-              surface: "notify gate",
-              category: category,
-              product: product,
-              actions: ["notify me"]
+            section: info.sectionName || "STUDIO TOOLS",
+            itemId: info.itemId || info.category,
+            itemTitle: info.itemTitle || info.kicker || "kyrolll",
+            metadata: info.metadata || {},
+            interest: {
+              type: info.interestType,
+              slug: info.itemSlug,
+              name: info.itemName,
+              source: info.interestSource,
+              metadata: {
+                surface: info.surface,
+                category: info.category,
+                itemSlug: info.itemSlug,
+                dropId: info.metadata && info.metadata.dropId
+              }
             }
           });
         } catch (error) { /* best effort */ }
       }
-      sheet.innerHTML = '<p class="gate-panel__copy">YOU ARE ON THE LIST // WE WILL NOTIFY YOU ON RELEASE OR UPDATE.</p>' +
+      sheet.innerHTML = '<p class="gate-panel__copy">' + escapeHTML(info.success || "YOU ARE ON THE LIST // WE WILL NOTIFY YOU ON RELEASE OR UPDATE.") + '</p>' +
         '<div class="gate-panel__actions"><button type="button" class="kyrolll-btn" data-notify-close>CLOSE</button></div>';
       const closeBtn = sheet.querySelector("[data-notify-close]");
       if (closeBtn) closeBtn.addEventListener("click", () => closeAppGate());
@@ -539,11 +698,30 @@
     const product = meta.product || "kyrolll MANAGER";
     const itemTitle = meta.itemTitle || [product, os, arch].filter(Boolean).join(" — ");
     const fallbackSource = /plugin/i.test(String(key || "")) ? "plugin" : "app";
+    const source = meta.source || fallbackSource;
+    const dropInfo = pluginDropIdentity();
+    const isPlugin = source === "plugin" || /meltdown/i.test(String(key || ""));
+    const interest = isPlugin
+      ? {
+          type: "plugin",
+          slug: dropInfo.slug,
+          name: dropInfo.name,
+          source: "drop",
+          metadata: { surface: "plugin download gate", dropId: dropInfo.id, build: key, release: release }
+        }
+      : {
+          type: "app_download",
+          slug: "kyrolll-manager",
+          name: "kyrolll MANAGER",
+          source: "manager",
+          metadata: { surface: "app download gate", build: key, release: release }
+        };
     return {
-      source: meta.source || fallbackSource,
+      source: source,
       section: meta.sectionName || "STUDIO TOOLS",
       itemId: key,
       itemTitle: itemTitle,
+      interest: interest,
       metadata: {
         surface: meta.surface || "app gate",
         product: product,
@@ -560,7 +738,7 @@
   async function recordAppSubscriber(email, key, row) {
     const subs = window.KYROlll_SUBSCRIBERS;
     if (!subs || typeof subs.save !== "function") return;
-    let context = { source: "app", section: "STUDIO TOOLS", itemId: key, itemTitle: "", metadata: {} };
+    let context = { source: "app", section: "STUDIO TOOLS", itemId: key, itemTitle: "", metadata: {}, interest: null };
     try { context = appSubscriberContext(row, key); } catch (error) { /* keep the plain context */ }
     try {
       await subs.save({
@@ -571,7 +749,8 @@
         section: context.section,
         itemId: context.itemId,
         itemTitle: context.itemTitle,
-        metadata: context.metadata
+        metadata: context.metadata,
+        interest: context.interest
       });
     } catch (error) { /* the record is not a gate on the file */ }
   }
@@ -926,9 +1105,16 @@
   document.addEventListener("click", (event) => {
     const notify = event.target && event.target.closest ? event.target.closest("[data-studio-notify], [data-meltdown-notify]") : null;
     if (!notify) return;
-    const category = notify.getAttribute("data-studio-notify-category") || (notify.hasAttribute("data-meltdown-notify") ? "plugin_update" : "drop_update");
-    const product = notify.hasAttribute("data-meltdown-notify") ? "kyrolll MELTDOWN" : "kyrolll SOUL";
-    openNotifyGate({ product: product, category: category, itemId: category, itemTitle: product });
+    if (notify.hasAttribute("data-meltdown-notify")) {
+      openNotifyGate(dropNotifyMeta());
+      return;
+    }
+    const category = notify.getAttribute("data-studio-notify-category") || "plugin_update";
+    if (category === "plugin_update") {
+      openNotifyGate(pluginUpdateNotifyMeta());
+      return;
+    }
+    openNotifyGate(defaultNotifyMeta({ category: category, product: notify.getAttribute("data-studio-notify-product") || "kyrolll SOUL" }));
   });
 
   /* ------------------------------------------------------ all builds plaque */

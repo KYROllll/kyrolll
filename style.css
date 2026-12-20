@@ -6535,42 +6535,51 @@ html { --yx-header-h: 64px; }
 }
 .studio-unblock {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: clamp(20px, 3vw, 42px);
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.3fr);
+  grid-template-areas:
+    "intro steps"
+    "command command"
+    "note note";
+  align-items: start;
+  gap: clamp(16px, 2.2vw, 26px) clamp(22px, 3vw, 42px);
   max-width: 1180px;
-  margin: clamp(32px, 4.6vw, 60px) auto 0;
-  padding: clamp(22px, 3vw, 38px);
+  margin: 24px auto 0;
+  padding: clamp(20px, 2.6vw, 30px);
   border: 1px solid #242424;
   background:
     linear-gradient(135deg, rgba(255, 255, 255, .03), transparent 46%),
     #040404;
   scroll-margin-top: calc(var(--yx-header-h, 64px) + 24px);
 }
+.studio-unblock__intro { grid-area: intro; min-width: 0; }
 .studio-unblock__kicker {
   color: #6a6a6a;
   font-size: 8px;
   letter-spacing: .2em;
 }
 .studio-unblock__title {
-  margin: 14px 0;
+  margin: 10px 0;
   color: #fff;
-  font-size: clamp(26px, 3vw, 40px);
+  font-size: clamp(22px, 2.2vw, 30px);
   font-weight: 700;
-  line-height: .96;
+  line-height: 1.05;
   letter-spacing: -.02em;
-  white-space: nowrap;
+  white-space: normal;
   overflow-wrap: normal;
+  text-wrap: balance;
 }
 .studio-unblock__copy {
-  max-width: 52ch;
+  max-width: 48ch;
   color: #8a8a8a;
   font-size: 8px;
   line-height: 2;
   letter-spacing: .12em;
 }
 .studio-steps {
-  display: flex;
-  flex-direction: column;
+  grid-area: steps;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
   gap: 12px;
   margin: 0;
   padding: 0;
@@ -6578,18 +6587,22 @@ html { --yx-header-h: 64px; }
 }
 .studio-steps li {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 8px;
   align-items: start;
-  padding-bottom: 12px;
-  border-bottom: 1px solid #1b1b1b;
+  min-width: 0;
+  padding: 0 0 0 12px;
+  border-left: 1px solid #1b1b1b;
 }
+.studio-steps li:first-child { padding-left: 0; border-left: 0; }
 .studio-steps span { color: #5a5a5a; font-size: 8px; letter-spacing: .12em; }
 .studio-steps p {
+  min-width: 0;
   color: #8a8a8a;
   font-size: 8px;
   line-height: 1.9;
   letter-spacing: .12em;
+  overflow-wrap: break-word;
 }
 .studio-steps b { color: #fff; font-weight: 400; }
 .studio-steps kbd {
@@ -6602,10 +6615,10 @@ html { --yx-header-h: 64px; }
 .studio-command {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-column: 1 / -1;
+  grid-area: command;
   align-items: start;
   gap: 12px;
-  margin-top: 4px;
+  margin-top: 0;
   border: 1px solid #2a2a2a;
   background: #000;
 }
@@ -6655,7 +6668,7 @@ html { --yx-header-h: 64px; }
 }
 .studio-command__status.is-live { color: #fff; }
 .studio-unblock__note {
-  grid-column: 1 / -1;
+  grid-area: note;
   margin-top: 0;
   color: #5a5a5a;
   font-size: 7px;
@@ -6665,7 +6678,15 @@ html { --yx-header-h: 64px; }
 .studio-unblock__note b { color: #fff; font-weight: 400; }
 
 @media (max-width: 980px) {
-  .studio-unblock { grid-template-columns: minmax(0, 1fr); }
+  .studio-unblock {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "intro"
+      "steps"
+      "command"
+      "note";
+    gap: 18px;
+  }
 }
 
 @media (max-width: 640px) {
@@ -6682,6 +6703,13 @@ html { --yx-header-h: 64px; }
   .studio-command__copy { margin: 0 12px 12px; justify-self: start; }
   .studio-command__status { padding: 0 12px 12px; }
   .studio-unblock { padding: 20px 16px; }
+  .studio-steps { grid-template-columns: 1fr; gap: 12px; }
+  .studio-steps li {
+    padding: 0 0 12px;
+    border-left: 0;
+    border-bottom: 1px solid #1b1b1b;
+  }
+  .studio-steps li:last-child { padding-bottom: 0; border-bottom: 0; }
   .studio-builds__foot { flex-direction: column; align-items: flex-start; }
 }
 
@@ -6744,7 +6772,8 @@ html { --yx-header-h: 64px; }
 
 /* ---------- compact plugin catalog strip ---------------------------------- */
 .studio-plugin-strip {
-  margin-top: 24px;
+  max-width: 1180px;
+  margin: 24px auto 0;
   padding: 20px;
   border: 1px solid #1b1b1b;
   background: #040404;
@@ -6813,13 +6842,27 @@ html { --yx-header-h: 64px; }
 /* ---------- studio tools 2-column layout ---------------------------------- */
 .yx-tools__layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 24px;
+  grid-template-columns: 380px minmax(0, 1fr);
   align-items: start;
+  gap: 24px;
+  max-width: 1180px;
+  margin: 0 auto;
 }
-.yx-tools__layout-main { min-width: 0; }
+.yx-tools__layout-main,
+.yx-tools__layout-side { min-width: 0; }
+.yx-tools__layout-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-content: start;
+}
+.yx-tools__layout-side .studio-plugin-strip,
+.yx-tools__layout-side .studio-unblock {
+  max-width: none;
+  margin: 0;
+}
 @media (max-width: 900px) {
-  .yx-tools__layout { grid-template-columns: 1fr; }
+  .yx-tools__layout { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---------- minimal footer ------------------------------------------------ */
@@ -7118,6 +7161,23 @@ html.app-gate-open { overflow: hidden; }
 .app-gate__sheet .gate-field { text-align: left; }
 .app-gate__sheet .gate-form { margin-bottom: 6px; }
 .app-gate__sheet .gate-panel__copy { margin-top: 0; }
+/* Notify gates carry a hairline identity plate: the plugin drop shows its drop
+   id and release date, the SOUL update strip shows its own label. */
+.notify-gate__badge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin: 0 0 14px;
+  padding: 8px 10px;
+  border: 1px solid #2a2a2a;
+  background: #050505;
+  font-size: 9px;
+  letter-spacing: .16em;
+}
+.notify-gate__badge strong { color: #fff; font-weight: 400; }
+.notify-gate__badge span { color: #888; }
 
 /* A blocked action stays dark and silver, so it never reads as the white
    "press me" control until the address and the consent box are both set. */

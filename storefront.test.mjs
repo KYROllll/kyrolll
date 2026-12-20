@@ -932,8 +932,13 @@ test('the app gate verifies the code and records the subscriber in Supabase', as
     'a verified code closes the gate');
   assert.equal(await page.evaluate(() => document.querySelector('[data-studio-build="macArm64"]').classList.contains('is-downloading')), true,
     'the verified download starts');
-  assert.equal(posts.length, 1, 'the verified address reaches the subscriber register');
+  assert.equal(posts.length, 2, 'the verified address reaches the subscriber register and gets its interest event');
   assert.match(posts[0].url, /\/rest\/v1\/rpc\/subscribe_drop_subscriber$/, 'the write goes through the atomic subscribe RPC');
+  assert.match(posts[1].url, /\/rest\/v1\/rpc\/record_subscriber_interest$/, 'the interest log follows the subscriber write');
+  assert.equal(posts[1].body.p_email, 'fan@example.com');
+  assert.equal(posts[1].body.p_interest_type, 'app_download', 'the MANAGER download is an app_download interest');
+  assert.equal(posts[1].body.p_item_slug, 'kyrolll-manager', 'the app itself is the targeted item');
+  assert.equal(posts[1].body.p_source, 'manager', 'the interest source names the manager gate');
   assert.equal(posts[0].body.p_email, 'fan@example.com', 'the verified address is recorded, lower-cased');
   assert.equal(posts[0].body.p_source, 'app', 'the MANAGER gate is recorded as an app opt-in');
   assert.equal(posts[0].body.p_opted_in, true, 'the explicit opt-in is recorded');
@@ -3025,6 +3030,100 @@ test('the entry screen lifts on its own when a slow script never lets the page f
   // The archive itself already rendered: the veil only covered it.
   assert.equal(await page.evaluate(() => document.querySelectorAll('#yx-grid .yx-card').length > 0), true,
     'the store underneath is ready when the veil leaves');
+  for (const failure of errors) assert.fail(`page error: ${failure}`);
+  await context.close();
+});
+
+test('the plugin drop notify gate is separate from the SOUL plug-in update gate', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    window.KYROlll_SUPABASE = { url: 'https://verify.test', anonKey: 'test-publishable-key' };
+  });
+  const posts = [];
+  const cors = {
+    'access-control-allow-origin': '*',
+    'access-control-allow-headers': 'content-type, accept, apikey, authorization',
+    'access-control-allow-methods': 'POST, OPTIONS',
+  };
+  await page.route('https://verify.test/rest/v1/rpc/**', (route) => {
+    if (route.request().method() === 'POST') {
+      try { posts.push({ url: route.request().url(), body: JSON.parse(route.request().postData() || '{}') }); }
+      catch (error) { posts.push({ url: route.request().url(), body: {} }); }
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: 'null' });
+  });
+  await stubStudioNetwork(page);
+
+  // The MELTDOWN drop carries MT-201, its release date and a drop-only opt-in.
+  await page.goto(`${base}/?view=releases&now=${encodeURIComponent(NOW)}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#yx-releases:not([hidden])');
+  await page.locator('[data-meltdown-notify]').click();
+  await page.waitForSelector('.app-gate__sheet');
+  const dropGate = await page.evaluate(() => ({
+    kicker: document.querySelector('.app-gate__sheet .gate-panel__kicker')?.textContent,
+    badge: document.querySelector('[data-notify-badge-id]')?.textContent,
+    badgeNote: document.querySelector('[data-notify-badge-note]')?.textContent,
+    title: document.querySelector('#notify-gate-title')?.textContent,
+    copy: document.querySelector('.app-gate__sheet .gate-panel__copy')?.textContent,
+    optin: document.querySelector('.app-gate__sheet .gate-optin span')?.textContent,
+  }));
+  assert.match(dropGate.kicker, /MELTDOWN.*MT-201/i, 'the drop gate names the product and drop id');
+  assert.equal(dropGate.badge, 'PLUGIN DROP // MT-201', 'the drop badge is the MT-201 plugin drop');
+  assert.match(dropGate.badgeNote, /25 DEC 2026/, 'the drop badge shows the release date');
+  assert.equal(dropGate.title, 'NOTIFY ME ON RELEASE');
+  assert.match(dropGate.copy, /MELTDOWN \(MT-201\).*25 DEC 2026/i);
+  assert.match(dropGate.optin, /MT-201 PLUGIN DROP.*NOT GENERAL UPDATES/i, 'the consent copy is drop-specific');
+
+  await page.locator('#notify-gate-email').fill('Drop.Fan@Example.com');
+  await page.locator('#notify-gate-optin').check();
+  await page.locator('[data-notify-send]').click();
+  await page.waitForFunction(() => document.querySelector('[data-notify-close]'));
+  const dropSuccess = await page.locator('.app-gate__sheet .gate-panel__copy').textContent();
+  assert.match(dropSuccess, /MT-201/, 'the confirmation names the drop');
+  assert.equal(posts.length, 2, 'the drop gate logs the subscriber and the interest event');
+  assert.match(posts[0].url, /subscribe_drop_subscriber$/);
+  assert.equal(posts[0].body.p_source, 'plugin');
+  assert.equal(posts[0].body.p_item_id, 'meltdown-mt-201');
+  assert.equal(posts[0].body.p_metadata.category, 'plugin_drop');
+  assert.equal(posts[0].body.p_metadata.dropId, 'MT-201');
+  assert.match(posts[1].url, /record_subscriber_interest$/);
+  assert.equal(posts[1].body.p_interest_type, 'plugin');
+  assert.equal(posts[1].body.p_item_slug, 'meltdown-mt-201');
+  assert.equal(posts[1].body.p_source, 'drop');
+  await page.locator('[data-notify-close]').click();
+
+  // The compact SOUL strip asks only for plug-in updates and logs its own interest.
+  await page.goto(`${base}/?view=tools&now=${encodeURIComponent('2026-11-10T12:00:00Z')}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#yx-tools:not([hidden])');
+  await page.locator('[data-studio-notify]').click();
+  await page.waitForSelector('.app-gate__sheet');
+  const soulGate = await page.evaluate(() => ({
+    badge: document.querySelector('[data-notify-badge-id]')?.textContent,
+    title: document.querySelector('#notify-gate-title')?.textContent,
+    copy: document.querySelector('.app-gate__sheet .gate-panel__copy')?.textContent,
+    optin: document.querySelector('.app-gate__sheet .gate-optin span')?.textContent,
+  }));
+  assert.equal(soulGate.badge, 'PLUG-IN UPDATES // kyrolll SOUL');
+  assert.equal(soulGate.title, 'NOTIFY ME ON UPDATES');
+  assert.match(soulGate.copy, /kyrolll SOUL UPDATES/i);
+  assert.match(soulGate.optin, /kyrolll SOUL PLUG-IN UPDATES/i);
+  assert.doesNotMatch(soulGate.optin, /MT-201|MELTDOWN/i, 'the SOUL strip is not the drop opt-in');
+
+  await page.locator('#notify-gate-email').fill('Soul.Fan@Example.com');
+  await page.locator('#notify-gate-optin').check();
+  await page.locator('[data-notify-send]').click();
+  await page.waitForFunction(() => document.querySelector('[data-notify-close]'));
+  assert.equal(posts.length, 4, 'the SOUL gate writes its own pair of rows');
+  assert.equal(posts[2].body.p_source, 'update');
+  assert.equal(posts[2].body.p_item_id, 'kyrolll-soul');
+  assert.equal(posts[2].body.p_metadata.category, 'plugin_update');
+  assert.equal(posts[3].body.p_interest_type, 'update');
+  assert.equal(posts[3].body.p_item_slug, 'kyrolll-soul');
+  assert.equal(posts[3].body.p_source, 'tools');
+
   for (const failure of errors) assert.fail(`page error: ${failure}`);
   await context.close();
 });
