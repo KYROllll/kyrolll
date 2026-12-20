@@ -22,9 +22,9 @@
 
    Exposes window.KYROlll_SUBSCRIBERS = { save, recordInterest, interestPayload,
    submitTicket, ticketPayload, normalizeEmail, normalizeSource,
-   normalizeInterestType, normalizeInterestSource, normalizeSection,
-   cleanMetadata, payloadFor, isConfigured, endpointUrl, interestEndpointUrl,
-   ticketEndpointUrl }. */
+   normalizeInterestType, normalizeInterestSource, normalizeCategory,
+   normalizeEventType, normalizeSection, cleanMetadata, payloadFor,
+   isConfigured, endpointUrl, interestEndpointUrl, ticketEndpointUrl }. */
 (function () {
   "use strict";
 
@@ -33,8 +33,16 @@
   var TICKET_RPC_PATH = "/rest/v1/rpc/submit_support_ticket";
   var SOURCES = ["beat", "app", "plugin", "update"];
   var INTEREST_TYPES = ["beat", "plugin", "app_download", "update"];
-  var INTEREST_SOURCES = ["tools", "drop", "beats", "manager", "update"];
-  var INTEREST_DEFAULT_SOURCE = { beat: "beats", plugin: "drop", app_download: "manager", update: "update" };
+  var ACTIVITY_CATEGORIES = ["beats", "app_and_drops", "support"];
+  var EVENT_TYPES = ["signup", "download", "drop_interest", "ticket"];
+  var ACTIVITY_SOURCES = ["web", "app", "manager"];
+  var INTEREST_SOURCE_ALIASES = {
+    beats: "web", drop: "web", tools: "web", update: "web",
+    web: "web", app: "app", manager: "manager"
+  };
+  var INTEREST_DEFAULT_SOURCE = { beat: "web", plugin: "web", app_download: "manager", update: "web" };
+  var CATEGORY_BY_TYPE = { beat: "beats", plugin: "app_and_drops", app_download: "app_and_drops", update: "app_and_drops" };
+  var EVENT_BY_TYPE = { beat: "download", plugin: "drop_interest", app_download: "download", update: "drop_interest" };
   var SECTIONS = ["FREE BEATS", "STUDIO TOOLS"];
   var SOURCE_SECTION = { beat: "FREE BEATS", app: "STUDIO TOOLS", plugin: "STUDIO TOOLS", update: "STUDIO TOOLS" };
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -89,8 +97,20 @@
 
   function normalizeInterestSource(value, interestType) {
     var source = String(value == null ? "" : value).trim().toLowerCase();
-    if (INTEREST_SOURCES.indexOf(source) !== -1) return source;
+    if (INTEREST_SOURCE_ALIASES[source]) return INTEREST_SOURCE_ALIASES[source];
     return INTEREST_DEFAULT_SOURCE[normalizeInterestType(interestType)] || "";
+  }
+
+  function normalizeCategory(value, interestType) {
+    var category = String(value == null ? "" : value).trim().toLowerCase();
+    if (ACTIVITY_CATEGORIES.indexOf(category) !== -1) return category;
+    return CATEGORY_BY_TYPE[normalizeInterestType(interestType)] || "beats";
+  }
+
+  function normalizeEventType(value, interestType) {
+    var eventType = String(value == null ? "" : value).trim().toLowerCase();
+    if (EVENT_TYPES.indexOf(eventType) !== -1) return eventType;
+    return EVENT_BY_TYPE[normalizeInterestType(interestType)] || "download";
   }
 
   /* The store section a submission belongs to. An explicit value wins when it
@@ -169,7 +189,10 @@
       p_interest_type: type,
       p_item_slug: String(item.itemSlug != null ? item.itemSlug : (item.slug != null ? item.slug : "")).trim().toLowerCase().slice(0, 200),
       p_item_name: String(item.itemName != null ? item.itemName : (item.name != null ? item.name : "")).trim().slice(0, 200),
-      p_source: normalizeInterestSource(item.source, type) || "update",
+      p_source: normalizeInterestSource(item.source, type) || "web",
+      p_category: normalizeCategory(item.category != null ? item.category : item.activityCategory, type),
+      p_event_type: normalizeEventType(item.eventType != null ? item.eventType : item.event_type, type),
+      p_message: String(item.message == null ? "" : item.message).trim().slice(0, 4000),
       p_metadata: cleanMetadata(item.metadata)
     };
   }
@@ -305,6 +328,8 @@
     normalizeSource: normalizeSource,
     normalizeInterestType: normalizeInterestType,
     normalizeInterestSource: normalizeInterestSource,
+    normalizeCategory: normalizeCategory,
+    normalizeEventType: normalizeEventType,
     normalizeSection: normalizeSection,
     cleanMetadata: cleanMetadata,
     payloadFor: payloadFor,

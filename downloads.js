@@ -2124,15 +2124,19 @@
         type: "beat",
         slug: (beat && (beat.slug || beat.id)) || "",
         name: (beat && beat.title) || "",
-        source: "beats",
+        source: "web",
+        category: "beats",
+        eventType: "download",
         metadata: {
           surface: "beat gate",
+          category: "beats",
           beatId: beat && beat.id,
           package: pack && pack.id
         }
       },
       metadata: {
         surface: "beat gate",
+        category: "beats",
         beat: {
           id: beat && beat.id,
           title: beat && beat.title,

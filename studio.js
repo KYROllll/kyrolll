@@ -469,10 +469,9 @@
     return node ? String(node.textContent || "").trim() : "";
   }
 
-  /* Every notify surface carries its own copy, badge and interest row.
-     The MELTDOWN plugin drop shows its drop id (MT-201) and release date and
-     records a drop-specific opt-in, separate from the SOUL plug-in update
-     strip and from the MANAGER app gate. */
+  /* The MELTDOWN plugin drop carries its own copy, badge and interest row.
+     It shows the drop id (MT-201) and release date and records a drop-specific
+     opt-in in the unified app_and_drops category. */
   function dropNotifyMeta() {
     const info = pluginDropIdentity();
     const upperName = String(info.name || "kyrolll MELTDOWN").toUpperCase();
@@ -481,7 +480,8 @@
       source: "plugin",
       sectionName: "STUDIO TOOLS",
       surface: "drop notify gate",
-      category: "plugin_drop",
+      category: "app_and_drops",
+      kind: "plugin_drop",
       kicker: "kyrolll " + skin + " · " + info.id,
       tone: "amber",
       badge: "PLUGIN DROP // " + info.id,
@@ -496,79 +496,17 @@
       interestType: "plugin",
       itemSlug: info.slug,
       itemName: info.name,
-      interestSource: "drop",
+      interestSource: "web",
+      interestCategory: "app_and_drops",
+      interestEventType: "drop_interest",
       metadata: {
         surface: "drop notify gate",
-        category: "plugin_drop",
+        category: "app_and_drops",
+        kind: "plugin_drop",
         product: info.name,
         dropId: info.id,
         release: info.date,
         itemSlug: info.slug,
-        actions: ["notify me"]
-      }
-    };
-  }
-
-  function pluginUpdateNotifyMeta() {
-    const product = "kyrolll SOUL";
-    const slug = "kyrolll-soul";
-    return {
-      source: "update",
-      sectionName: "STUDIO TOOLS",
-      surface: "plugin update notify gate",
-      category: "plugin_update",
-      kicker: "kyrolll SOUL · PLUG-IN UPDATES",
-      badge: "PLUG-IN UPDATES // kyrolll SOUL",
-      badgeNote: "VERSION AND COMPATIBILITY UPDATES",
-      title: "NOTIFY ME ON UPDATES",
-      copy: "ENTER YOUR EMAIL AND WE WILL TELL YOU WHEN kyrolll SOUL UPDATES.",
-      optin: "EMAIL ME ABOUT kyrolll SOUL PLUG-IN UPDATES",
-      sendLabel: "NOTIFY ME",
-      success: "YOU ARE ON THE LIST // WE WILL NOTIFY YOU WHEN kyrolll SOUL UPDATES.",
-      itemId: slug,
-      itemTitle: product,
-      interestType: "update",
-      itemSlug: slug,
-      itemName: product,
-      interestSource: "tools",
-      metadata: {
-        surface: "plugin update notify gate",
-        category: "plugin_update",
-        product: product,
-        itemSlug: slug,
-        actions: ["notify me"]
-      }
-    };
-  }
-
-  function defaultNotifyMeta(meta) {
-    const info = meta || {};
-    const product = info.product || "kyrolll";
-    const category = info.category || "drop_update";
-    const type = category.indexOf("plugin") === 0 ? "plugin" : "update";
-    return {
-      source: type === "plugin" ? "plugin" : "update",
-      sectionName: "STUDIO TOOLS",
-      surface: "notify gate",
-      category: category,
-      kicker: product,
-      badge: category.toUpperCase().replace(/_/g, " "),
-      badgeNote: "",
-      title: "NOTIFY ME ON RELEASE",
-      copy: "ENTER YOUR EMAIL AND WE WILL TELL YOU WHEN THIS DROPS OR UPDATES.",
-      optin: "EMAIL ME ABOUT NEW RELEASES AND UPDATES",
-      sendLabel: "NOTIFY ME",
-      success: "YOU ARE ON THE LIST // WE WILL NOTIFY YOU ON RELEASE OR UPDATE.",
-      itemId: info.itemId || category,
-      itemTitle: info.itemTitle || product,
-      interestType: type,
-      itemSlug: String(info.itemId || category).trim().toLowerCase(),
-      itemName: product,
-      interestSource: type === "plugin" ? "drop" : "update",
-      metadata: {
-        surface: "notify gate",
-        category: category,
-        product: product,
         actions: ["notify me"]
       }
     };
@@ -646,6 +584,8 @@
               slug: info.itemSlug,
               name: info.itemName,
               source: info.interestSource,
+              category: info.interestCategory,
+              eventType: info.interestEventType,
               metadata: {
                 surface: info.surface,
                 category: info.category,
@@ -708,15 +648,19 @@
           type: "plugin",
           slug: dropInfo.slug,
           name: dropInfo.name,
-          source: "drop",
-          metadata: { surface: "plugin download gate", dropId: dropInfo.id, build: key, release: release }
+          source: "app",
+          category: "app_and_drops",
+          eventType: "download",
+          metadata: { surface: "plugin download gate", category: "app_and_drops", dropId: dropInfo.id, build: key, release: release }
         }
       : {
           type: "app_download",
           slug: "kyrolll-manager",
           name: "kyrolll MANAGER",
           source: "manager",
-          metadata: { surface: "app download gate", build: key, release: release }
+          category: "app_and_drops",
+          eventType: "download",
+          metadata: { surface: "app download gate", category: "app_and_drops", build: key, release: release }
         };
     return {
       source: source,
@@ -726,6 +670,7 @@
       interest: interest,
       metadata: {
         surface: meta.surface || "app gate",
+        category: "app_and_drops",
         product: product,
         release: release,
         build: { key: key, file: file, platform: os, architecture: arch },
@@ -1105,18 +1050,9 @@
   });
 
   document.addEventListener("click", (event) => {
-    const notify = event.target && event.target.closest ? event.target.closest("[data-studio-notify], [data-meltdown-notify]") : null;
+    const notify = event.target && event.target.closest ? event.target.closest("[data-meltdown-notify]") : null;
     if (!notify) return;
-    if (notify.hasAttribute("data-meltdown-notify")) {
-      openNotifyGate(dropNotifyMeta());
-      return;
-    }
-    const category = notify.getAttribute("data-studio-notify-category") || "plugin_update";
-    if (category === "plugin_update") {
-      openNotifyGate(pluginUpdateNotifyMeta());
-      return;
-    }
-    openNotifyGate(defaultNotifyMeta({ category: category, product: notify.getAttribute("data-studio-notify-product") || "kyrolll SOUL" }));
+    openNotifyGate(dropNotifyMeta());
   });
 
   /* ------------------------------------------------------ all builds plaque */
@@ -1428,6 +1364,54 @@
       return at == null ? 0 : Math.max(0, at - Date.now());
     }
 
+    function icsStamp(ms) {
+      return new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+    }
+
+    function icsText(value) {
+      return String(value == null ? "" : value)
+        .replace(/\\/g, "\\\\")
+        .replace(/\r?\n/g, "\\n")
+        .replace(/;/g, "\\;")
+        .replace(/,/g, "\\,");
+    }
+
+    function downloadDropCalendar() {
+      const start = dropReleaseAt();
+      if (start == null) return;
+      const info = pluginDropIdentity();
+      const end = start + 60 * 60 * 1000;
+      const lines = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//kyrolll//PLUGIN DROP//EN",
+        "CALSCALE:GREGORIAN",
+        "METHOD:PUBLISH",
+        "BEGIN:VEVENT",
+        "UID:" + info.slug + "-release@kyrolll.store",
+        "DTSTAMP:" + icsStamp(Date.now()),
+        "DTSTART:" + icsStamp(start),
+        "DTEND:" + icsStamp(end),
+        "SUMMARY:" + icsText(info.name + " (" + info.id + ") RELEASE"),
+        "DESCRIPTION:" + icsText("kyrolll MELTDOWN (" + info.id + ") releases at 00:00. Open the store: https://www.kyrolll.store/?view=releases"),
+        "LOCATION:" + icsText("https://www.kyrolll.store/?view=releases"),
+        "URL:https://www.kyrolll.store/?view=releases",
+        "END:VEVENT",
+        "END:VCALENDAR",
+        ""
+      ];
+      const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+      const href = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = href;
+      link.download = "kyrolll-" + info.id + "-release.ics";
+      link.style.display = "none";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+    }
+
     function dropDownloadHref(item) {
       const base = String(item.url || "");
       const join = base.includes("?") ? "&" : "?";
@@ -1613,6 +1597,14 @@
 
     if (dropToggle) dropToggle.addEventListener("click", () => setDropBuilds(!dropBuildsOpen, true));
     if (dropBuildsClose) dropBuildsClose.addEventListener("click", () => setDropBuilds(false, true));
+    const dropCalendar = releaseSection.querySelector("[data-meltdown-calendar]");
+    if (dropCalendar) {
+      dropCalendar.addEventListener("click", () => {
+        downloadDropCalendar();
+        dropCalendar.dataset.calendarState = "added";
+        window.setTimeout(() => { delete dropCalendar.dataset.calendarState; }, 2400);
+      });
+    }
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Escape" || !dropBuildsOpen) return;
       setDropBuilds(false, true);

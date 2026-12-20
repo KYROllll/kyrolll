@@ -6764,9 +6764,9 @@ html { --yx-header-h: 64px; }
   border: 1px solid #1b1b1b;
   background: #040404;
 }
-/* The protocol panel absorbs the height the locked card sets, so both
-   columns close on the same baseline instead of floating a short panel in
-   a tall black field. The clock field grows and centres its readout. */
+/* The timeline/access panel absorbs the height the locked card sets, so both
+   columns close on the same baseline instead of floating a short panel in a
+   tall black field. */
 .yx-releases__panel--protocol {
   flex: 1 1 auto;
 }
@@ -6791,26 +6791,6 @@ html { --yx-header-h: 64px; }
 .yx-releases__specs dd { color: #fff; margin: 0; text-align: right; }
 .yx-releases__formats { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
 .yx-releases__formats li { border: 1px solid #333; padding: 4px 8px; font-size: 10px; letter-spacing: .14em; color: #fff; }
-.yx-releases__vault-clock {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 10px;
-  padding: 24px 0;
-  border-top: 1px solid #1b1b1b;
-  border-bottom: 1px solid #1b1b1b;
-}
-.yx-releases__vault-clock-label { font-size: 8px; letter-spacing: .2em; color: #666; }
-.yx-releases__vault-clock strong {
-  font-size: clamp(28px, 3vw, 42px);
-  font-weight: 700;
-  letter-spacing: .06em;
-  font-variant-numeric: tabular-nums;
-  color: #fff;
-  white-space: nowrap;
-}
-.yx-releases__vault-clock-meta { font-size: 8px; letter-spacing: .24em; color: #4a4a4a; }
 .yx-releases__protocol { display: grid; gap: 12px; list-style: none; margin: 0; padding: 0; }
 .yx-releases__protocol li {
   display: grid;
@@ -6824,33 +6804,46 @@ html { --yx-header-h: 64px; }
 .yx-releases__protocol span { color: #555; font-size: 9px; letter-spacing: .16em; }
 .yx-releases__protocol p { margin: 0; color: #a8a8a8; font-size: 9px; line-height: 1.85; letter-spacing: .12em; }
 .yx-releases__timeline { font-size: 10px; line-height: 1.8; letter-spacing: .14em; color: #888; margin: 0; }
-.yx-releases__actions { display: grid; gap: 10px; }
-.yx-releases__notify, .yx-releases__reminder {
-  width: 100%;
+.yx-releases__actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: stretch; }
+.yx-releases__notify, .yx-releases__calendar {
   padding: 12px 14px;
-  border: 1px solid #fff;
-  background: #fff;
-  color: #000;
   font: inherit;
   font-size: 10px;
   letter-spacing: .16em;
   cursor: pointer;
   transition: background .16s ease, color .16s ease, border-color .16s ease;
 }
-.yx-releases__notify:hover, .yx-releases__notify:focus-visible { background: #c8c8c8; border-color: #c8c8c8; }
-.yx-releases__reminder { background: transparent; color: #fff; border-color: #333; }
-.yx-releases__reminder:hover, .yx-releases__reminder:focus-visible { border-color: #888; }
+/* The primary release alert is a frosted dark-glass CTA with a hairline white
+   edge; the secondary calendar action stays quiet and transparent. */
+.yx-releases__notify {
+  border: 1px solid rgba(255, 255, 255, .42);
+  background: linear-gradient(150deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .045));
+  color: #fff;
+  -webkit-backdrop-filter: blur(14px) saturate(125%);
+  backdrop-filter: blur(14px) saturate(125%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 12px 34px rgba(0, 0, 0, .32);
+}
+.yx-releases__notify:hover, .yx-releases__notify:focus-visible {
+  border-color: #fff;
+  background: linear-gradient(150deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, .08));
+}
+.yx-releases__calendar {
+  border: 1px solid #242424;
+  background: transparent;
+  color: #888;
+  padding: 12px 13px;
+}
+.yx-releases__calendar:hover, .yx-releases__calendar:focus-visible { border-color: #666; color: #fff; }
+.yx-releases__calendar[data-calendar-state="added"] { border-color: #666; color: #fff; }
 .yx-releases__panel-note { margin: 0; color: #5c5c5c; font-size: 8px; letter-spacing: .16em; }
 @media (max-width: 900px) {
   .yx-releases__vault { grid-template-columns: 1fr; }
   .yx-releases__vault-left { align-items: flex-start; }
   .yx-releases__panel--protocol { flex: none; }
 }
-/* === THE BRAND PLUGIN DROP FORGED-IRON + WARM AMBER PALETTE (VAULT RAIL) START ===
-   The drop rail repeats the card's warm amber on the live release clock and
-   on the notify gate's focus ring. The accent stays inside this marked block. === */
-.yx-releases__vault-clock strong { color: #d49a4a; }
-/* === THE BRAND PLUGIN DROP FORGED-IRON + WARM AMBER PALETTE (VAULT RAIL) END === */
+@media (max-width: 420px) {
+  .yx-releases__actions { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* ---------- compact plugin catalog strip ---------------------------------- */
 .studio-plugin-strip {
@@ -6881,11 +6874,7 @@ html { --yx-header-h: 64px; }
   width: 72px; height: 72px; object-fit: contain; background: #000;
 }
 .studio-plugin-strip__name { font-size: 11px; letter-spacing: .12em; color: #fff; margin: 0 0 4px; }
-.studio-plugin-strip__meta { font-size: 9px; letter-spacing: .12em; color: #888; margin: 0 0 8px; }
-.studio-plugin-strip__notify {
-  padding: 6px 10px; border: 1px solid #333; background: transparent; color: #fff;
-  font: inherit; font-size: 9px; letter-spacing: .14em; cursor: pointer;
-}
+.studio-plugin-strip__meta { font-size: 9px; letter-spacing: .12em; color: #888; margin: 0; }
 
 /* ---------- plugin drop preview scale ------------------------------------- */
 .studio-card--meltdown { max-width: 460px; margin: 0 auto; }

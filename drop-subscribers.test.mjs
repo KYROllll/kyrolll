@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import {
+  CATEGORIES,
   INTEREST_TYPES,
   RESEND_BATCH_MAX,
   buildAnnouncement,
@@ -17,6 +18,7 @@ import {
   fetchInterestEmails,
   interestsUrl,
   maskEmail,
+  matchesCategory,
   matchesInterestRow,
   normalizeEmail,
   parseArgs,
@@ -327,39 +329,110 @@ test("the announcement payload names the drop type, escapes copy and points at t
     subject: "NEW DROP — FLESH",
     type: "beat",
     summary: "A free exclusive just landed <in> the archive & it is gone once.",
-    url: "https://kyroill.store/?focus=flesh",
+    url: "https://www.kyrolll.store/?focus=flesh",
   });
   assert.equal(beat.subject, "NEW DROP — FLESH");
   assert.equal(beat.kicker, "kyrolll BEAT DROP");
-  assert.match(beat.text, /OPEN THE DROP: https:\/\/kyroill\.store\/\?focus=flesh/);
+  assert.equal(beat.category, "beats");
+  assert.match(beat.text, /OPEN THE DROP: https:\/\/www\.kyrolll\.store\/\?focus=flesh/);
   assert.match(beat.html, /&lt;in&gt; the archive &amp; it is gone once\./);
-  assert.match(beat.html, /href="https:\/\/kyroill\.store\/\?focus=flesh"/);
+  assert.match(beat.html, /href="https:\/\/www\.kyrolll\.store\/\?focus=flesh"/);
   assert.doesNotMatch(beat.html, /<in>/, "subscriber copy cannot inject markup");
+  assert.match(beat.html, /assets\/kyrolll-logo\.png/, "the branded template carries the flower emblem");
+  assert.match(beat.html, /font-family:Georgia/, "the editorial card uses the serif display headline");
+  assert.match(beat.html, /background-image:linear-gradient/, "the card is the dark-glass treatment");
+  assert.match(beat.html, /CATEGORY · BEATS/, "the category is printed on the card");
+  assert.match(beat.html, />kyrolll<\/span>/, "the wordmark stays lowercase kyrolll");
+  assert.doesNotMatch(beat.html, /kyroill/, "the store domain is spelled kyrolll");
+  assert.doesNotMatch(beat.text, /kyroill/, "the text part carries the right domain");
 
   const plugin = buildAnnouncement({
     subject: "SOUL 2.0", type: "plugin", summary: "The plug-in update is live.",
-    url: "https://kyroill.store/?view=tools",
+    url: "https://www.kyrolll.store/?view=tools",
   });
   assert.equal(plugin.kicker, "kyrolll PLUG-IN / APP DROP");
+  assert.equal(plugin.category, "app_and_drops");
   assert.match(plugin.text, /OPEN THE TOOLS/);
+  assert.match(plugin.html, /CATEGORY · APP &amp; DROPS/);
+
+  const support = buildAnnouncement({
+    subject: "SUPPORT", type: "plugin", category: "support", summary: "Support note.",
+    url: "https://www.kyrolll.store/support.html",
+  });
+  assert.equal(support.category, "support");
 
   assert.throws(() => buildAnnouncement({ subject: "x", summary: "y", type: "merch", url: "https://a.b" }), /type must be one of/);
   assert.throws(() => buildAnnouncement({ subject: "x", summary: "y", type: "beat", url: "not a url" }), /url must be an/);
+  assert.throws(() => buildAnnouncement({ subject: "x", summary: "y", type: "beat", category: "merch", url: "https://a.b" }), /category must be one of/);
 });
 
 test("the command parses a full drop announcement and defaults to a dry run", () => {
   const args = parseArgs([
     "--type", "plugin", "--subject", "SOUL", "--summary", "Update is live.",
-    "--url", "https://kyroill.store/?view=tools", "--batch-size", "25", "--limit", "10",
+    "--url", "https://www.kyrolll.store/?view=tools", "--batch-size", "25", "--limit", "10",
+    "--category", "app_and_drops", "--item-slug", "kyrolll-soul",
+    "--test-email", "Tester@Example.com",
   ]);
   assert.equal(args.type, "plugin");
   assert.equal(args.batchSize, 25);
   assert.equal(args.limit, 10);
+  assert.equal(args.category, "app_and_drops");
+  assert.equal(args.itemSlug, "kyrolll-soul");
+  assert.equal(args.testEmail, "tester@example.com");
   assert.equal(args.yes, false, "sending needs an explicit --yes");
+  assert.deepEqual(CATEGORIES, ["beats", "app_and_drops", "support"]);
+  assert.equal(parseArgs(["--category", "beats"]).category, "beats");
+  assert.equal(parseArgs(["--category", "support"]).category, "support");
+  assert.equal(parseArgs(["--category", "apps"]).category, "app_and_drops", "legacy aliases collapse to app_and_drops");
+  assert.throws(() => parseArgs(["--category", "merch"]), /category must be one of/);
+  assert.throws(() => parseArgs(["--test-email", "not-an-address"]), /test email must be a valid address/);
   assert.throws(() => parseArgs(["--subject"]), /needs a value/);
   assert.throws(() => parseArgs(["--bogus"]), /unknown flag/);
   assert.match(subscribersUrl("https://store.supabase.co/", 0, 1000),
     /^https:\/\/store\.supabase\.co\/rest\/v1\/drop_subscribers\?select=email%2Csource%2Csection%2Citem_id%2Citem_title%2Cmetadata%2Cverified%2Cunsubscribed&opted_in=eq\.true&unsubscribed=eq\.false&order=created_at\.asc&limit=1000&offset=0$/);
+  assert.equal(matchesCategory({ source: "beat" }, "beats"), true);
+  assert.equal(matchesCategory({ source: "plugin", metadata: { category: "plugin_drop" } }, "app_and_drops"), true);
+  assert.equal(matchesCategory({ source: "app" }, "app_and_drops"), true);
+  assert.equal(matchesCategory({ source: "plugin" }, "beats"), false);
+  assert.equal(matchesCategory({ source: "support" }, "support"), true);
+  assert.equal(matchesCategory({ source: "beat" }, "support"), false);
+});
+
+test("--test-email sends or previews only to that address without reading the list", async () => {
+  const reads = [];
+  const sends = [];
+  const fetchImpl = (url, options = {}) => {
+    if (!options.method || options.method === "GET") {
+      reads.push(String(url));
+      return Promise.resolve(jsonResponse([]));
+    }
+    const body = JSON.parse(options.body);
+    sends.push({ url: String(url), body });
+    return Promise.resolve(jsonResponse({ data: [] }));
+  };
+
+  const preview = await runAnnouncement({
+    subject: "TEST DROP", type: "beat", category: "beats",
+    summary: "A test preview.", url: "https://www.kyrolll.store/",
+    testEmail: "Tester@Example.com", dryRun: true, fetchImpl, log: () => {},
+  });
+  assert.equal(preview.dryRun, true);
+  assert.equal(preview.recipients, 1);
+  assert.equal(preview.testEmail, "tester@example.com");
+  assert.equal(reads.length, 0, "a test send never reads the subscriber list");
+  assert.equal(sends.length, 0, "dry run sends nothing");
+
+  const live = await runAnnouncement({
+    subject: "TEST DROP", type: "beat", category: "beats",
+    summary: "A test send.", url: "https://www.kyrolll.store/",
+    testEmail: "Tester@Example.com", dryRun: false, fetchImpl, log: () => {},
+    supabaseUrl: "https://store.supabase.co", serviceKey: "service-key",
+    apiKey: "resend-key", from: "kyrolll <drops@kyrolll.store>",
+  });
+  assert.equal(reads.length, 0, "the audience is still never touched");
+  assert.equal(live.sent, 1);
+  assert.equal(sends.length, 1);
+  assert.deepEqual(sends[0].body.map((message) => message.to), [["tester@example.com"]]);
 });
 
 test("a dry run reads the list, de-duplicates it and sends nothing", async () => {
@@ -372,7 +445,7 @@ test("a dry run reads the list, de-duplicates it and sends nothing", async () =>
   };
   const lines = [];
   const result = await runAnnouncement({
-    subject: "NEW DROP", type: "beat", summary: "It is live.", url: "https://kyroill.store/",
+    subject: "NEW DROP", type: "beat", summary: "It is live.", url: "https://www.kyrolll.store/",
     supabaseUrl: "https://store.supabase.co", serviceKey: "service-key",
     dryRun: true, fetchImpl, log: (line) => lines.push(line),
   });
@@ -400,16 +473,16 @@ test("a real run sends every opted-in address in batches and reports a refused b
     return Promise.resolve(jsonResponse({ data: [] }));
   };
   const result = await runAnnouncement({
-    subject: "NEW DROP", type: "beat", summary: "It is live.", url: "https://kyroill.store/",
+    subject: "NEW DROP", type: "beat", summary: "It is live.", url: "https://www.kyrolll.store/",
     supabaseUrl: "https://store.supabase.co", serviceKey: "service-key",
-    apiKey: "resend-key", from: "kyrolll <drops@kyroill.store>", batchSize: 50,
+    apiKey: "resend-key", from: "kyrolll <drops@kyrolll.store>", batchSize: 50,
     dryRun: false, fetchImpl, log: () => {},
   });
 
   assert.equal(reads.length, 1);
   assert.deepEqual(sends.map((send) => send.recipients.length), [50, 50, 20]);
   assert.ok(sends.every((send) => send.url === "https://api.resend.com/emails/batch"));
-  assert.equal(sends[0].body[0].from, "kyrolll <drops@kyroill.store>");
+  assert.equal(sends[0].body[0].from, "kyrolll <drops@kyrolll.store>");
   assert.equal(sends[0].body[0].subject, "NEW DROP");
   assert.equal(new Set(sends.flatMap((send) => send.recipients)).size, 120, "each address is mailed once");
   assert.equal(result.sent, 70, "accepted batches are counted, the refused one is not");
@@ -420,6 +493,33 @@ test("a real run sends every opted-in address in batches and reports a refused b
 
 
 const INTERESTS_SQL = "./supabase/migrations/20261221000000_subscriber_interests.sql";
+
+test("the activity migration unifies categories, sources and the service-role feed", () => {
+  const sql = read("./supabase/migrations/20261221120000_activity_feed_and_categories.sql");
+
+  assert.match(sql, /add column if not exists category text/);
+  assert.match(sql, /add column if not exists event_type text/);
+  assert.match(sql, /add column if not exists message text/);
+  assert.match(sql, /check \(category in \('beats', 'app_and_drops', 'support'\)\)/, "three activity categories");
+  assert.match(sql, /check \(event_type in \('signup', 'download', 'drop_interest', 'ticket'\)\)/, "four event types");
+  assert.match(sql, /check \(source in \('web', 'app', 'manager'\)\)/, "three activity sources");
+  assert.ok(sql.indexOf("drop constraint if exists subscriber_interests_source_known") <
+    sql.indexOf("set source = case"), "the legacy source check is dropped before rows are rewritten");
+  assert.match(sql, /drop function if exists public\.record_subscriber_interest\(text, text, text, text, text, jsonb\)/,
+    "the six-argument RPC is replaced, not overloaded");
+  assert.match(sql, /create or replace function public\.record_subscriber_interest\([\s\S]*?p_category text default null,[\s\S]*?p_event_type text default null,[\s\S]*?p_message text default ''/);
+  assert.match(sql, /grant execute on function\s+public\.record_subscriber_interest\(text, text, text, text, text, jsonb, text, text, text\)\s+to anon, authenticated, service_role/);
+  assert.match(sql, /create view public\.activity_feed as/);
+  for (const column of ["created_at", "email", "category", "event_type", "source", "item_slug", "item_name", "message", "notes"]) {
+    assert.ok(sql.includes(column), `the activity feed surfaces ${column}`);
+  }
+  assert.match(sql, /from public\.support_tickets t/, "support tickets join the feed");
+  assert.match(sql, /'support'::text as category/, "tickets are category support");
+  assert.match(sql, /'ticket'::text as event_type/, "tickets are event type ticket");
+  assert.match(sql, /t\.message as message/, "the full ticket message is surfaced");
+  assert.match(sql, /revoke all on table public\.activity_feed from anon, authenticated/);
+  assert.match(sql, /grant select on table public\.activity_feed to service_role/);
+});
 
 test("the interest log links every event to the one subscriber row and stays locked", () => {
   const sql = read(INTERESTS_SQL);
@@ -462,8 +562,15 @@ test("the bridge logs an interest event only after the subscriber write succeeds
   assert.equal(INTEREST_TYPES.join(","), "beat,plugin,app_download,update");
   assert.equal(api.normalizeInterestType("PLUGIN"), "plugin");
   assert.equal(api.normalizeInterestType("merch"), "");
-  assert.equal(api.normalizeInterestSource("drop", "plugin"), "drop");
-  assert.equal(api.normalizeInterestSource("nope", "plugin"), "drop", "an unknown source defaults from the type");
+  assert.equal(api.normalizeInterestSource("drop", "plugin"), "web", "legacy drop source collapses to web");
+  assert.equal(api.normalizeInterestSource("manager", "app_download"), "manager");
+  assert.equal(api.normalizeInterestSource("nope", "plugin"), "web", "an unknown source defaults from the type");
+  assert.equal(api.normalizeCategory("app_and_drops"), "app_and_drops");
+  assert.equal(api.normalizeCategory("plugin_drop", "plugin"), "app_and_drops");
+  assert.equal(api.normalizeCategory("", "beat"), "beats");
+  assert.equal(api.normalizeEventType("drop_interest", "plugin"), "drop_interest");
+  assert.equal(api.normalizeEventType("", "plugin"), "drop_interest");
+  assert.equal(api.normalizeEventType("", "beat"), "download");
 
   const result = await api.save({
     email: "Fan@Example.com", source: "plugin", optedIn: true, verified: false,
@@ -480,13 +587,19 @@ test("the bridge logs an interest event only after the subscriber write succeeds
     p_interest_type: "plugin",
     p_item_slug: "meltdown-mt-201",
     p_item_name: "kyrolll MELTDOWN",
-    p_source: "drop",
+    p_source: "web",
+    p_category: "app_and_drops",
+    p_event_type: "drop_interest",
+    p_message: "",
     p_metadata: { dropId: "MT-201" },
   });
 
   const direct = subscribersContext({ url: "https://store.supabase.co", anonKey: "key" });
   assert.deepEqual(plain(await direct.api.recordInterest({ email: "a@b.co", type: "beat", slug: "flesh", name: "FLESH" })), { ok: true });
-  assert.equal(JSON.parse(direct.calls[0].options.body).p_source, "beats", "the interest source defaults from the type");
+  const directBody = JSON.parse(direct.calls[0].options.body);
+  assert.equal(directBody.p_source, "web", "the interest source defaults to web");
+  assert.equal(directBody.p_category, "beats", "the interest category defaults from the type");
+  assert.equal(directBody.p_event_type, "download", "a beat download is a download event");
 
   const skip = subscribersContext({ url: "https://store.supabase.co", anonKey: "key" });
   assert.equal((await skip.api.recordInterest({ email: "bad", type: "beat", slug: "flesh" })).skipped, true);
@@ -509,17 +622,20 @@ test("the bridge logs an interest event only after the subscriber write succeeds
 test("targeted sends intersect the interest log with active subscribers and drop unsubscribes", async () => {
   const args = parseArgs([
     "--type", "plugin", "--subject", "MT-201", "--summary", "Meltdown drops.",
-    "--url", "https://kyroill.store/?view=releases",
+    "--url", "https://www.kyrolll.store/?view=releases",
+    "--category", "app_and_drops",
     "--interest-type", "plugin", "--item-slug", "meltdown-mt-201",
   ]);
   assert.equal(args.interestType, "plugin");
   assert.equal(args.itemSlug, "meltdown-mt-201");
+  assert.equal(args.category, "app_and_drops");
   assert.throws(() => parseArgs(["--interest-type", "merch"]), /interest type must be one of/);
 
-  assert.match(interestsUrl("https://store.supabase.co/", 0, 1000, { interestType: "plugin", itemSlug: "meltdown-mt-201" }),
-    /^https:\/\/store\.supabase\.co\/rest\/v1\/subscriber_interests\?select=email%2Cinterest_type%2Citem_slug%2Ccreated_at&order=created_at\.asc&limit=1000&offset=0&interest_type=eq\.plugin&item_slug=eq\.meltdown-mt-201$/);
-  assert.equal(matchesInterestRow({ email: "a@b.co", interest_type: "plugin", item_slug: "meltdown-mt-201" }, { interestType: "plugin", itemSlug: "meltdown-mt-201" }), true);
-  assert.equal(matchesInterestRow({ email: "a@b.co", interest_type: "plugin", item_slug: "kyrolll-soul" }, { interestType: "plugin", itemSlug: "meltdown-mt-201" }), false);
+  assert.match(interestsUrl("https://store.supabase.co/", 0, 1000, { interestType: "plugin", itemSlug: "meltdown-mt-201", category: "app_and_drops" }),
+    /^https:\/\/store\.supabase\.co\/rest\/v1\/subscriber_interests\?select=email%2Cinterest_type%2Citem_slug%2Citem_name%2Ccategory%2Cevent_type%2Csource%2Ccreated_at&order=created_at\.asc&limit=1000&offset=0&interest_type=eq\.plugin&item_slug=eq\.meltdown-mt-201&category=eq\.app_and_drops$/);
+  assert.equal(matchesInterestRow({ email: "a@b.co", interest_type: "plugin", item_slug: "meltdown-mt-201", category: "app_and_drops" }, { interestType: "plugin", itemSlug: "meltdown-mt-201", category: "app_and_drops" }), true);
+  assert.equal(matchesInterestRow({ email: "a@b.co", interest_type: "plugin", item_slug: "kyrolll-soul", category: "app_and_drops" }, { interestType: "plugin", itemSlug: "meltdown-mt-201", category: "app_and_drops" }), false);
+  assert.equal(matchesInterestRow({ email: "a@b.co", interest_type: "beat", item_slug: "flesh", category: "beats" }, { interestType: "beat", category: "app_and_drops" }), false);
 
   const reads = [];
   const fetchImpl = (url) => {
@@ -541,8 +657,8 @@ test("targeted sends intersect the interest log with active subscribers and drop
   };
   const lines = [];
   const result = await runAnnouncement({
-    type: "plugin", subject: "MT-201", summary: "It drops on 25 Dec 2026.", url: "https://kyroill.store/?view=releases",
-    interestType: "plugin", itemSlug: "meltdown-mt-201",
+    type: "plugin", subject: "MT-201", summary: "It drops on 25 Dec 2026.", url: "https://www.kyrolll.store/?view=releases",
+    category: "app_and_drops", interestType: "plugin", itemSlug: "meltdown-mt-201",
     supabaseUrl: "https://store.supabase.co", serviceKey: "service-key",
     dryRun: true, fetchImpl, log: (line) => lines.push(line),
   });
@@ -553,10 +669,11 @@ test("targeted sends intersect the interest log with active subscribers and drop
   assert.match(reads[0], /\/rest\/v1\/subscriber_interests\?/);
   assert.match(reads[0], /interest_type=eq\.plugin/);
   assert.match(reads[0], /item_slug=eq\.meltdown-mt-201/);
+  assert.match(reads[0], /category=eq\.app_and_drops/);
   assert.match(reads[1], /opted_in=eq\.true/);
   assert.match(reads[1], /unsubscribed=eq\.false/);
   const log = lines.join("\n");
-  assert.match(log, /target: interest_type=plugin item_slug=meltdown-mt-201/);
+  assert.match(log, /target: interest_type=plugin item_slug=meltdown-mt-201 category=app_and_drops/);
   assert.match(log, /interest matches: 2 address\(es\)/);
   assert.match(log, /recipients: 1 \(deduplicated\)/);
   assert.match(log, /sample: f\*\*\*@example\.com/);
@@ -571,18 +688,20 @@ test("the storefront records distinct interests for beats, plugin drops and app 
   const html = read("./index.html");
 
   assert.match(downloads, /interest: \{\s*type: "beat",\s*slug: \(beat && \(beat\.slug \|\| beat\.id\)\) \|\| "",/, "a beat gate logs the beat interest");
-  assert.match(downloads, /source: "beats"/);
+  assert.match(downloads, /source: "web",\s*category: "beats",\s*eventType: "download"/, "a beat gate logs a beats download");
 
   assert.match(studio, /function dropNotifyMeta\(\)/, "the MELTDOWN drop has its own notify meta");
-  assert.match(studio, /function pluginUpdateNotifyMeta\(\)/, "the SOUL strip has its own notify meta");
+  assert.doesNotMatch(studio, /function pluginUpdateNotifyMeta\(\)/, "the SOUL update notify meta is gone");
+  assert.doesNotMatch(studio, /defaultNotifyMeta/, "the generic notify fallback is gone");
   assert.match(studio, /openNotifyGate\(dropNotifyMeta\(\)\)/, "the drop button opens the drop notify gate");
-  assert.match(studio, /openNotifyGate\(pluginUpdateNotifyMeta\(\)\)/, "the plugin strip opens the update notify gate");
+  assert.doesNotMatch(studio, /data-studio-notify/, "the SOUL strip no longer opens a notify gate");
   assert.match(studio, /"PLUGIN DROP \/\/ " \+ info\.id/, "the drop gate shows its MT-201 badge");
   assert.match(studio, /RELEASE ALERTS ONLY, NOT GENERAL UPDATES/, "the drop opt-in is specific to MT-201");
-  assert.match(studio, /interestType: "plugin",\s*itemSlug: info\.slug,\s*itemName: info\.name,\s*interestSource: "drop"/);
-  assert.match(studio, /const slug = "kyrolll-soul";[\s\S]*?interestType: "update",\s*itemSlug: slug,\s*itemName: product,\s*interestSource: "tools"/);
-  assert.match(studio, /type: "app_download",\s*slug: "kyrolll-manager",\s*name: "kyrolll MANAGER",\s*source: "manager"/);
+  assert.match(studio, /interestType: "plugin",\s*itemSlug: info\.slug,\s*itemName: info\.name,\s*interestSource: "web",\s*interestCategory: "app_and_drops",\s*interestEventType: "drop_interest"/);
+  assert.match(studio, /type: "app_download",\s*slug: "kyrolll-manager",\s*name: "kyrolll MANAGER",\s*source: "manager",\s*category: "app_and_drops",\s*eventType: "download"/);
   assert.match(studio, /interest: context\.interest/, "the app gate sends its interest with the subscriber save");
   assert.match(html, /data-meltdown-notify>NOTIFY ME ON RELEASE<\/button>/);
-  assert.match(html, /data-studio-notify data-studio-notify-category="plugin_update">NOTIFY ME ON UPDATES<\/button>/);
+  assert.match(html, /data-meltdown-calendar>CALENDAR<\/button>/);
+  assert.doesNotMatch(html, /data-meltdown-reminder|SET REMINDER/, "the duplicate reminder button is gone");
+  assert.doesNotMatch(html, /data-studio-notify/, "the SOUL strip notify button is gone");
 });
