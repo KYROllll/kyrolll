@@ -29,7 +29,7 @@
   </script>
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=2">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=2">
-  <link rel="stylesheet" href="style.css?v=263">
+  <link rel="stylesheet" href="style.css?v=264">
   <script src="header-offset.js?v=2" defer></script>
 </head>
 <body>
@@ -323,19 +323,45 @@
         </article>
         </div>
         <aside class="yx-releases__vault-right" aria-labelledby="yx-releases-specs-title">
-          <h2 id="yx-releases-specs-title" class="yx-releases__specs-title">MT-201 SPECIFICATIONS</h2>
-          <dl class="yx-releases__specs">
-            <div><dt>VERSION</dt><dd>V<span data-meltdown-version>1.0.0</span></dd></div>
-            <div><dt>RELEASE</dt><dd data-meltdown-released>25 DEC 2026</dd></div>
-            <div><dt>FORMATS</dt><dd>AU · VST3</dd></div>
-            <div><dt>PLATFORMS</dt><dd>MACOS UNIVERSAL · WINDOWS X64</dd></div>
-          </dl>
-          <ul class="yx-releases__formats" aria-label="Format badges">
-            <li>AU</li><li>VST3</li><li>MACOS</li><li>WINDOWS</li>
-          </ul>
-          <p class="yx-releases__timeline">LOCKED UNTIL 25 DECEMBER 2026 AT 00:00 — AUTO-UNLOCKS AT ZERO.</p>
-          <button class="yx-releases__notify" type="button" data-meltdown-notify>NOTIFY ME ON RELEASE</button>
-          <button class="yx-releases__reminder" type="button" data-meltdown-reminder>SET REMINDER</button>
+          <section class="yx-releases__panel yx-releases__panel--specs">
+            <header class="yx-releases__panel-head">
+              <h2 id="yx-releases-specs-title" class="yx-releases__specs-title">MT-201 SPECIFICATIONS</h2>
+              <span class="yx-releases__panel-flag">SEALED</span>
+            </header>
+            <dl class="yx-releases__specs">
+              <div><dt>VERSION</dt><dd>V<span data-meltdown-version>1.0.0</span></dd></div>
+              <div><dt>RELEASE</dt><dd data-meltdown-released>25 DEC 2026</dd></div>
+              <div><dt>FORMATS</dt><dd>AU · VST3</dd></div>
+              <div><dt>PLATFORMS</dt><dd>MACOS UNIVERSAL · WINDOWS X64</dd></div>
+            </dl>
+            <ul class="yx-releases__formats" aria-label="Format badges">
+              <li>AU</li><li>VST3</li><li>MACOS</li><li>WINDOWS</li>
+            </ul>
+          </section>
+          <section class="yx-releases__panel yx-releases__panel--protocol">
+            <header class="yx-releases__panel-head">
+              <h3 class="yx-releases__specs-title">DROP PROTOCOL</h3>
+              <span class="yx-releases__panel-flag">MT-201</span>
+            </header>
+            <div class="yx-releases__vault-clock">
+              <span class="yx-releases__vault-clock-label">UNTIL THE VAULT OPENS</span>
+              <strong data-meltdown-countdown>00:00:00:00</strong>
+              <span class="yx-releases__vault-clock-meta">DAYS · HOURS · MINUTES · SECONDS</span>
+            </div>
+            <ol class="yx-releases__protocol">
+              <li><span>01</span><p>ARTWORK AND RELEASE FILES STAY SEALED UNTIL THE CLOCK LANDS.</p></li>
+              <li><span>02</span><p>AT 00:00:00 THE VAULT OPENS AND THE REAL FACE PLATE LOADS IN PLACE.</p></li>
+              <li><span>03</span><p>EVERY BUILD OPENS THE SAME EMAIL + CODE GATE BEFORE HAND-OFF.</p></li>
+            </ol>
+          </section>
+          <section class="yx-releases__panel yx-releases__panel--actions">
+            <p class="yx-releases__timeline">LOCKED UNTIL 25 DECEMBER 2026 AT 00:00 — AUTO-UNLOCKS AT ZERO.</p>
+            <div class="yx-releases__actions">
+              <button class="yx-releases__notify" type="button" data-meltdown-notify>NOTIFY ME ON RELEASE</button>
+              <button class="yx-releases__reminder" type="button" data-meltdown-reminder>SET REMINDER</button>
+            </div>
+            <p class="yx-releases__panel-note">RELEASE ALERTS ONLY — NO GENERAL UPDATES.</p>
+          </section>
         </aside>
       </div>
 
@@ -514,7 +540,7 @@
   <script src="preview-player.js?v=13"></script>
   <script src="script.js?v=97"></script>
   <script src="storefront.js?v=26"></script>
-  <script src="studio.js?v=24"></script>
+  <script src="studio.js?v=25"></script>
   <script src="holiday.js?v=6"></script>
   <script src="vinyl-deck.js?v=2"></script>
   <script src="entry-screen.js?v=3"></script>

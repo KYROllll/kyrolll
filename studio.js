@@ -483,6 +483,7 @@
       surface: "drop notify gate",
       category: "plugin_drop",
       kicker: "kyrolll " + skin + " · " + info.id,
+      tone: "amber",
       badge: "PLUGIN DROP // " + info.id,
       badgeNote: "RELEASES " + info.date + " · " + info.formats,
       title: "NOTIFY ME ON RELEASE",
@@ -585,7 +586,8 @@
     appGate.setAttribute("role", "dialog");
     appGate.setAttribute("aria-modal", "true");
     appGate.setAttribute("aria-labelledby", "notify-gate-title");
-    appGate.innerHTML = '<div class="app-gate__sheet gate-panel__card"></div>';
+    appGate.innerHTML = '<div class="app-gate__sheet gate-panel__card notify-gate' +
+      (info.tone === "amber" ? " notify-gate--amber" : "") + '"></div>';
     document.body.appendChild(appGate);
     document.documentElement.classList.add("app-gate-open");
     document.addEventListener("keydown", appGateEscape, true);
@@ -600,7 +602,7 @@
       '<p class="gate-panel__copy">' + escapeHTML(info.copy || "ENTER YOUR EMAIL AND WE WILL TELL YOU WHEN THIS DROPS OR UPDATES.") + '</p>' +
       '<form class="gate-form" data-notify-form novalidate>' +
         '<label class="gate-field"><span class="gate-field__label">EMAIL</span>' +
-          '<input class="gate-input" id="notify-gate-email" type="email" inputmode="email" autocomplete="off" spellcheck="false" placeholder="YOU@EMAIL.COM" required>' +
+          '<input class="gate-input" id="notify-gate-email" type="email" inputmode="email" autocomplete="off" spellcheck="false" placeholder="YOU@DOMAIN.COM" required>' +
         '</label>' +
         '<label class="gate-optin"><input type="checkbox" id="notify-gate-optin">' +
           '<span>' + escapeHTML(info.optin || "EMAIL ME ABOUT NEW RELEASES AND UPDATES") + '</span></label>' +

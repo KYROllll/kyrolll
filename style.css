@@ -6742,10 +6742,21 @@ html { --yx-header-h: 64px; }
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 24px;
-  align-items: center;
+  align-items: stretch;
 }
-.yx-releases__vault-left { min-width: 0; }
+.yx-releases__vault-left {
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+}
 .yx-releases__vault-right {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.yx-releases__panel {
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -6753,22 +6764,93 @@ html { --yx-header-h: 64px; }
   border: 1px solid #1b1b1b;
   background: #040404;
 }
-.yx-releases__specs-title { font-size: 11px; letter-spacing: .2em; color: #888; margin: 0 0 8px; }
+/* The protocol panel absorbs the height the locked card sets, so both
+   columns close on the same baseline instead of floating a short panel in
+   a tall black field. The clock field grows and centres its readout. */
+.yx-releases__panel--protocol {
+  flex: 1 1 auto;
+}
+.yx-releases__panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.yx-releases__panel-flag {
+  flex: none;
+  padding: 3px 6px;
+  border: 1px solid #242424;
+  color: #666;
+  font-size: 8px;
+  letter-spacing: .18em;
+}
+.yx-releases__specs-title { font-size: 11px; letter-spacing: .2em; color: #888; margin: 0; }
 .yx-releases__specs { display: grid; gap: 8px; margin: 0; }
 .yx-releases__specs div { display: flex; justify-content: space-between; gap: 12px; font-size: 11px; }
 .yx-releases__specs dt { color: #888; letter-spacing: .14em; }
-.yx-releases__specs dd { color: #fff; margin: 0; }
+.yx-releases__specs dd { color: #fff; margin: 0; text-align: right; }
 .yx-releases__formats { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
 .yx-releases__formats li { border: 1px solid #333; padding: 4px 8px; font-size: 10px; letter-spacing: .14em; color: #fff; }
-.yx-releases__timeline { font-size: 10px; letter-spacing: .14em; color: #888; margin: 0; }
-.yx-releases__notify, .yx-releases__reminder {
-  padding: 10px 14px; border: 1px solid #fff; background: #fff; color: #000;
-  font: inherit; font-size: 10px; letter-spacing: .16em; cursor: pointer;
+.yx-releases__vault-clock {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px 0;
+  border-top: 1px solid #1b1b1b;
+  border-bottom: 1px solid #1b1b1b;
 }
+.yx-releases__vault-clock-label { font-size: 8px; letter-spacing: .2em; color: #666; }
+.yx-releases__vault-clock strong {
+  font-size: clamp(28px, 3vw, 42px);
+  font-weight: 700;
+  letter-spacing: .06em;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  white-space: nowrap;
+}
+.yx-releases__vault-clock-meta { font-size: 8px; letter-spacing: .24em; color: #4a4a4a; }
+.yx-releases__protocol { display: grid; gap: 12px; list-style: none; margin: 0; padding: 0; }
+.yx-releases__protocol li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding-top: 12px;
+  border-top: 1px solid #161616;
+}
+.yx-releases__protocol li:first-child { border-top: 0; padding-top: 0; }
+.yx-releases__protocol span { color: #555; font-size: 9px; letter-spacing: .16em; }
+.yx-releases__protocol p { margin: 0; color: #a8a8a8; font-size: 9px; line-height: 1.85; letter-spacing: .12em; }
+.yx-releases__timeline { font-size: 10px; line-height: 1.8; letter-spacing: .14em; color: #888; margin: 0; }
+.yx-releases__actions { display: grid; gap: 10px; }
+.yx-releases__notify, .yx-releases__reminder {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #fff;
+  background: #fff;
+  color: #000;
+  font: inherit;
+  font-size: 10px;
+  letter-spacing: .16em;
+  cursor: pointer;
+  transition: background .16s ease, color .16s ease, border-color .16s ease;
+}
+.yx-releases__notify:hover, .yx-releases__notify:focus-visible { background: #c8c8c8; border-color: #c8c8c8; }
 .yx-releases__reminder { background: transparent; color: #fff; border-color: #333; }
+.yx-releases__reminder:hover, .yx-releases__reminder:focus-visible { border-color: #888; }
+.yx-releases__panel-note { margin: 0; color: #5c5c5c; font-size: 8px; letter-spacing: .16em; }
 @media (max-width: 900px) {
   .yx-releases__vault { grid-template-columns: 1fr; }
+  .yx-releases__vault-left { align-items: flex-start; }
+  .yx-releases__panel--protocol { flex: none; }
 }
+/* === THE BRAND PLUGIN DROP FORGED-IRON + WARM AMBER PALETTE (VAULT RAIL) START ===
+   The drop rail repeats the card's warm amber on the live release clock and
+   on the notify gate's focus ring. The accent stays inside this marked block. === */
+.yx-releases__vault-clock strong { color: #d49a4a; }
+/* === THE BRAND PLUGIN DROP FORGED-IRON + WARM AMBER PALETTE (VAULT RAIL) END === */
 
 /* ---------- compact plugin catalog strip ---------------------------------- */
 .studio-plugin-strip {
@@ -7144,9 +7226,9 @@ html.app-gate-open { overflow: hidden; }
   justify-content: center;
   padding: clamp(12px, 4vh, 48px) 16px calc(clamp(12px, 4vh, 48px) + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
-  background: rgba(6, 6, 6, .86);
-  -webkit-backdrop-filter: blur(14px) saturate(120%);
-  backdrop-filter: blur(14px) saturate(120%);
+  background: rgba(4, 4, 4, .62);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+  backdrop-filter: blur(18px) saturate(125%);
   overflow-y: auto;
 }
 .app-gate__sheet {
@@ -7157,6 +7239,52 @@ html.app-gate-open { overflow: hidden; }
   overscroll-behavior: contain;
   box-sizing: border-box;
   scrollbar-width: thin;
+}
+/* The notify gate is a frosted dark-glass card rather than a flat black sheet:
+   a translucent smoked surface over a blurred backdrop, a hairline light edge
+   and a soft top glow. The email field is translucent glass with a warm amber
+   focus ring on the MELTDOWN drop (neutral white elsewhere). */
+.app-gate__sheet.notify-gate {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(158deg, rgba(30, 30, 30, .72) 0%, rgba(12, 12, 12, .66) 54%, rgba(6, 6, 6, .74) 100%);
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 4px;
+  box-shadow:
+    0 30px 90px rgba(0, 0, 0, .62),
+    inset 0 1px 0 rgba(255, 255, 255, .08),
+    0 0 0 1px rgba(0, 0, 0, .45);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  backdrop-filter: blur(18px) saturate(130%);
+}
+.app-gate__sheet.notify-gate::before {
+  content: "";
+  position: absolute;
+  left: -15%;
+  right: -15%;
+  top: -55%;
+  height: 115%;
+  pointer-events: none;
+  background: radial-gradient(55% 55% at 50% 55%, rgba(255, 255, 255, .10), transparent 70%);
+}
+.app-gate__sheet.notify-gate > * { position: relative; z-index: 1; }
+.app-gate__sheet.notify-gate .gate-input {
+  background: rgba(255, 255, 255, .055);
+  border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 2px;
+  color: #ffffff;
+  padding: 13px 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), inset 0 -12px 24px rgba(0, 0, 0, .22);
+  transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+.app-gate__sheet.notify-gate .gate-input::placeholder { color: #8c8c8c; }
+.app-gate__sheet.notify-gate .gate-input:hover { border-color: rgba(255, 255, 255, .28); }
+.app-gate__sheet.notify-gate .gate-input:focus {
+  outline: none;
+  border-color: rgba(255, 255, 255, .68);
+  background: rgba(255, 255, 255, .09);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, .13);
 }
 .app-gate__sheet .gate-field { text-align: left; }
 .app-gate__sheet .gate-form { margin-bottom: 6px; }
@@ -7171,13 +7299,28 @@ html.app-gate-open { overflow: hidden; }
   gap: 6px 12px;
   margin: 0 0 14px;
   padding: 8px 10px;
-  border: 1px solid #2a2a2a;
-  background: #050505;
+  border: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(255, 255, 255, .045);
+  border-radius: 2px;
   font-size: 9px;
   letter-spacing: .16em;
 }
 .notify-gate__badge strong { color: #fff; font-weight: 400; }
-.notify-gate__badge span { color: #888; }
+.notify-gate__badge span { color: #8c8c8c; }
+/* === THE BRAND PLUGIN DROP FORGED-IRON + WARM AMBER PALETTE (NOTIFY GATE) START ===
+   The MELTDOWN release alert wears the drop's own warm amber on its identity
+   plate, its ambient glow and its email focus ring. The SOUL update gate stays
+   neutral white, so this accent never leaks into a general store surface. === */
+.app-gate__sheet.notify-gate--amber::before {
+  background: radial-gradient(55% 55% at 50% 55%, rgba(212, 154, 74, .20), transparent 72%);
+}
+.app-gate__sheet.notify-gate--amber .notify-gate__badge { border-color: #3a2a18; }
+.app-gate__sheet.notify-gate--amber .notify-gate__badge strong { color: #d49a4a; }
+.app-gate__sheet.notify-gate--amber .gate-input:focus {
+  border-color: #d49a4a;
+  box-shadow: 0 0 0 3px rgba(212, 154, 74, .16), 0 0 22px rgba(212, 154, 74, .24);
+}
+/* === THE BRAND PLUGIN DROP FORGED-IRON + WARM AMBER PALETTE (NOTIFY GATE) END === */
 
 /* A blocked action stays dark and silver, so it never reads as the white
    "press me" control until the address and the consent box are both set. */
