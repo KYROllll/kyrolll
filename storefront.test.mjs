@@ -185,9 +185,10 @@ test('the home is a solid black compact grid with the category menu', async () =
   assert.equal(home.active, 'FREE BEATS', 'FREE BEATS is the active category');
   assert.deepEqual(home.nav, [
     { text: 'FREE BEATS', disabled: false },
-    { text: 'PLUGIN DROP', disabled: false },
     { text: 'TOOLS', disabled: false },
-  ], 'FREE BEATS, PLUGIN DROP and TOOLS are the top-level categories');
+  ], 'FREE BEATS and TOOLS are the top-level categories');
+  assert.equal(await page.locator('.site-nav__link').filter({ hasText: 'PLUGIN DROP' }).count(), 0,
+    'the retired PLUGIN DROP page is gone from the menu');
 
   // With no registered artwork the collection is absent, not an empty shell.
   const locked = await page.evaluate(() => ({
@@ -256,8 +257,11 @@ test('the TOOLS category shows the plug-in and MANAGER with live downloads and t
     title: document.querySelector('#yx-tools-title').textContent,
     homeDisplay: getComputedStyle(document.querySelector('#catalog')).display,
     toolsDisplay: getComputedStyle(document.querySelector('#yx-tools')).display,
-    cards: document.querySelectorAll('#yx-tools .studio-card').length,
-    plugin: Boolean(document.querySelector('#yx-tools .studio-card--plugin')),
+    cards: document.querySelectorAll('#yx-tools .yx-tools__grid .studio-card').length,
+    plugin: Boolean(document.querySelector('#yx-tools .studio-card--plugin:not(.studio-card--meltdown)')),
+    meltdownCard: Boolean(document.querySelector('#yx-tools .studio-card--meltdown')),
+    strip: document.querySelectorAll('.studio-plugin-strip').length,
+    retiredReleases: Boolean(document.getElementById('yx-releases')),
     managerCard: Boolean(document.querySelector('#yx-tools .studio-card--manager')),
     room: Boolean(document.querySelector('.studio-room')),
     roomDownloads: document.querySelectorAll('[data-studio-download]').length,
@@ -269,14 +273,16 @@ test('the TOOLS category shows the plug-in and MANAGER with live downloads and t
     buildsCord: Boolean(document.querySelector('#studio-builds .studio-builds__cord')),
     buildsHang: Boolean(document.querySelector('#studio-builds .studio-builds__hang')),
     pluginWidth: document.querySelector('#yx-tools .studio-card--plugin').getBoundingClientRect().width,
-    buildsTitle: document.querySelector('#studio-builds-title')?.textContent,
+    buildsTitle: document.querySelector('#studio-builds-title')?.textContent.trim(),
+    buildsBrand: document.querySelector('#studio-builds-title .brand-logo')?.getAttribute('aria-label'),
     pluginArt: document.querySelector('#yx-tools .studio-card--plugin .studio-card__plugin-img')?.getAttribute('src'),
     mediaMark: document.querySelector('#yx-tools .studio-card--plugin .studio-media-load img')?.getAttribute('src'),
     buildsHidden: document.querySelector('#studio-builds')?.hidden,
     buildsToggle: document.querySelector('[data-studio-builds-toggle]')?.getAttribute('aria-expanded'),
     versions: [...document.querySelectorAll('[data-studio-version]')].map((node) => node.textContent),
     pluginVersion: document.querySelector('[data-studio-plugin-version]')?.textContent,
-    notifyButtons: document.querySelectorAll('#yx-tools [data-studio-notify], #yx-tools [data-meltdown-notify]').length,
+    notifyButtons: document.querySelectorAll('#yx-tools [data-meltdown-notify]').length,
+    soulNotify: document.querySelectorAll('#yx-tools [data-studio-notify]').length,
     notifyCopy: /NOTIFY ME ON UPDATES/i.test(document.querySelector('#yx-tools').innerText),
     downloads: [...document.querySelectorAll('[data-studio-build]')].map((row) => ({
       key: row.getAttribute('data-studio-build'),
@@ -290,13 +296,22 @@ test('the TOOLS category shows the plug-in and MANAGER with live downloads and t
     brandAlt: document.querySelector('.site-brand img')?.getAttribute('alt'),
     brandLabel: document.querySelector('.site-brand')?.getAttribute('aria-label'),
     brandText: document.querySelector('.site-brand').textContent.trim(),
-    brandNoteTransform: getComputedStyle(document.querySelector('.brand-name')).textTransform,
-    brandNote: document.querySelector('.studio-card__title .brand-name').textContent,
+    brandNoteTransform: getComputedStyle(document.querySelector('.brand-logo')).textTransform,
+    brandNoteFlower: document.querySelector('.studio-card__title .brand-logo .brand-logo__flower')?.getAttribute('src'),
+    brandNoteWordmark: document.querySelector('.studio-card__title .brand-logo .brand-logo__wordmark')?.getAttribute('src'),
+    brandNote: document.querySelector('.studio-card__title').textContent.trim(),
     pluginAlt: document.querySelector('#yx-tools .studio-card--plugin .studio-card__plugin-img').getAttribute('alt'),
     command: document.querySelector('[data-studio-command]').textContent,
     overflow: document.documentElement.scrollWidth - window.innerWidth,
     perspective: getComputedStyle(document.querySelector('.studio-card')).perspective,
     entrance: getComputedStyle(document.querySelector('.studio-card')).animationName,
+    unblockBelowCards: (() => {
+      const unblock = document.querySelector('#yx-tools .studio-unblock').getBoundingClientRect();
+      const cards = [...document.querySelectorAll('#yx-tools .yx-tools__grid .studio-card')]
+        .map((node) => node.getBoundingClientRect().bottom);
+      return cards.every((bottom) => bottom <= unblock.top + 1);
+    })(),
+    cardTitles: [...document.querySelectorAll('#yx-tools .yx-tools__grid .studio-card__title')].map((node) => node.textContent.trim()),
   }));
 
   assert.match(tools.url, /view=tools/, 'the studio tools view is addressable');
@@ -304,14 +319,20 @@ test('the TOOLS category shows the plug-in and MANAGER with live downloads and t
   assert.equal(tools.title, 'STUDIO TOOLS');
   assert.equal(tools.homeDisplay, 'none', 'the beats archive yields to the tools view');
   assert.equal(tools.toolsDisplay, 'block', 'the tools view is the page, not a new route');
-  assert.equal(tools.cards, 1, 'the catalog shows one product card today');
+  assert.equal(tools.cards, 2, 'the catalog shows SOUL and MELTDOWN on one TOOLS page');
   assert.equal(tools.plugin, true);
+  assert.equal(tools.meltdownCard, true, 'MELTDOWN lives inside TOOLS');
+  assert.deepEqual(tools.cardTitles, ['SOUL', 'MELTDOWN'], 'the two plug-in cards sit side by side or stacked');
+  assert.equal(tools.strip, 0, 'the compact plugin strip is gone');
+  assert.equal(tools.retiredReleases, false, 'the separate PLUGIN DROP section is gone');
+  assert.equal(tools.unblockBelowCards, true, 'UNBLOCK IN ONE COMMAND is anchored below the plugin cards');
   assert.equal(tools.managerCard, false, 'the desktop app is no longer a second showcase card');
   assert.equal(tools.room, false, 'the MANAGER control-room section is gone');
   assert.equal(tools.roomDownloads, 0, 'no duplicate download rows survive the removal');
-  assert.equal(tools.buildsTitle, 'kyrolll MANAGER', 'the MANAGER lives in the all-builds plaque');
+  assert.equal(tools.buildsTitle, 'MANAGER', 'the MANAGER lives in the all-builds plaque');
+  assert.equal(tools.buildsBrand, 'kyrolll', 'the plaque wears the real brand logo component');
   assert.equal(tools.hub, true, 'the catalog is headed by a hub bar');
-  assert.equal(tools.hubCount, '01', 'the hub counts the product cards');
+  assert.equal(tools.hubCount, '02', 'the hub counts both product cards');
   assert.equal(tools.hubVersion, '1.0.18', 'the hub carries the live MANAGER version');
   assert.equal(tools.buildsInGrid, false, 'the builds plaque is not part of the catalog grid');
   assert.equal(tools.buildsPosition, 'fixed', 'the builds plaque hangs from the viewport, outside layout flow');
@@ -326,7 +347,8 @@ test('the TOOLS category shows the plug-in and MANAGER with live downloads and t
   assert.ok(tools.versions.length > 0 && tools.versions.every((version) => version === '1.0.18'),
     'every release number comes from catalog.json');
   assert.equal(tools.pluginVersion, '1.4.0', 'the plug-in version comes from catalog.json');
-  assert.equal(tools.notifyButtons, 0, 'the SOUL card and strip carry no update-notify button');
+  assert.equal(tools.notifyButtons, 1, 'MELTDOWN carries the NOTIFY ME ON RELEASE button');
+  assert.equal(tools.soulNotify, 0, 'the SOUL card carries no update-notify button');
   assert.equal(tools.notifyCopy, false, 'the tools view has no NOTIFY ME ON UPDATES prompt');
   assert.deepEqual(tools.downloads.map((item) => item.key), ['macArm64', 'macIntel', 'win']);
   assert.deepEqual(tools.downloads.map((item) => item.tag), ['BUTTON', 'BUTTON', 'BUTTON'],
@@ -341,8 +363,10 @@ test('the TOOLS category shows the plug-in and MANAGER with live downloads and t
   assert.equal(tools.brandText, '', 'the wordmark is the supplied graphic, not typeset text');
   assert.equal(tools.brandAlt, '', 'the anchor label carries the name, so the mark is decorative');
   assert.equal(tools.brandLabel, 'kyrolll home', 'the mark keeps the exact kyrolll casing for assistive tech');
-  assert.equal(tools.brandNoteTransform, 'none', 'inline brand mentions keep their casing too');
-  assert.equal(tools.brandNote, 'kyrolll', 'the card title wears the same wordmark');
+  assert.equal(tools.brandNoteTransform, 'none', 'the brand logo component keeps its lowercase identity');
+  assert.match(tools.brandNoteFlower, /assets\/kyrolll-logo\.png/, 'the card title carries the real flower emblem');
+  assert.match(tools.brandNoteWordmark, /assets\/kyrolll-wordmark\.png/, 'the card title carries the official wordmark graphic');
+  assert.equal(tools.brandNote, 'SOUL', 'the card title keeps its product name beside the logo');
   assert.match(tools.pluginAlt, /^kyrolll SOUL/, 'the artwork description uses the same casing');
   assert.equal(
     tools.command.trim(),
@@ -354,12 +378,12 @@ test('the TOOLS category shows the plug-in and MANAGER with live downloads and t
   assert.equal(tools.entrance, 'studioRise', 'the cards animate in');
 
   // The pointer tilts the card in depth without moving its layout box.
-  const card = page.locator('#yx-tools .studio-card--plugin');
+  const card = page.locator('#yx-tools .studio-card--plugin:not(.studio-card--meltdown)');
   const box = await card.boundingBox();
   await page.mouse.move(box.x + box.width * .82, box.y + box.height * .18);
   await page.waitForTimeout(160);
   const tilt = await page.evaluate(() => {
-    const node = document.querySelector('#yx-tools .studio-card--plugin');
+    const node = document.querySelector('#yx-tools .studio-card--plugin:not(.studio-card--meltdown)');
     return {
       rx: node.style.getPropertyValue('--rx'),
       ry: node.style.getPropertyValue('--ry'),
@@ -1055,7 +1079,7 @@ test('the tools catalog adopts a newer GitHub release without a site edit', asyn
   await context.close();
 });
 
-test('kyrolll MELTDOWN is a plugin drop, locked until the countdown lands', async () => {
+test('kyrolll MELTDOWN lives in TOOLS, locked until the countdown lands', async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await context.newPage();
   const errors = [];
@@ -1065,11 +1089,11 @@ test('kyrolll MELTDOWN is a plugin drop, locked until the countdown lands', asyn
   const releaseAt = Date.parse('2026-12-25T00:00:00+02:00');
   const before = new Date(releaseAt - 60000).toISOString();
   await page.goto(`${base}/?view=releases&now=${encodeURIComponent(before)}`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#yx-releases:not([hidden])');
+  await page.waitForSelector('#yx-tools:not([hidden])');
   await page.waitForTimeout(200);
 
   const locked = await page.evaluate(() => {
-    const section = document.querySelector('#yx-releases');
+    const section = document.querySelector('#yx-tools');
     const card = section.querySelector('[data-meltdown-card]');
     const art = section.querySelector('[data-meltdown-art]');
     const lock = section.querySelector('[data-meltdown-lock]');
@@ -1078,7 +1102,8 @@ test('kyrolll MELTDOWN is a plugin drop, locked until the countdown lands', asyn
     return {
       url: location.search,
       active: document.querySelector('.site-nav__link.is-active').textContent.trim(),
-      title: document.querySelector('#yx-releases-title').textContent,
+      title: document.querySelector('#yx-tools-title').textContent,
+      retiredReleases: Boolean(document.getElementById('yx-releases')),
       beatInGrid: document.querySelectorAll('#yx-grid [data-yx-beat="MT-201"], #yx-grid [data-yx-beat="meltdown"]').length,
       beatText: /MELTDOWN/i.test(document.querySelector('#yx-grid').innerText),
       lockedClass: card.classList.contains('is-locked'),
@@ -1093,20 +1118,21 @@ test('kyrolll MELTDOWN is a plugin drop, locked until the countdown lands', asyn
       lockHidden: lock.hidden,
       toggleDisabled: toggle.disabled,
       rows: section.querySelectorAll('[data-meltdown-download]').length,
-      links: section.querySelectorAll('a[href]').length,
-      audio: section.querySelectorAll('audio, .beat-preview, .yx-player').length,
+      links: card.querySelectorAll('a[href]').length,
+      audio: card.querySelectorAll('audio, .beat-preview, .yx-player').length,
       plaqueHidden: plaque.hidden,
     };
   });
-  assert.match(locked.url, /view=releases/, 'the plugin drop is its own view');
-  assert.equal(locked.active, 'PLUGIN DROP', 'the plugin drop is the active category');
-  assert.equal(locked.title, 'PLUGIN DROP');
+  assert.match(locked.url, /view=tools/, 'the retired PLUGIN DROP route redirects to TOOLS');
+  assert.equal(locked.active, 'TOOLS', 'TOOLS is the active category');
+  assert.equal(locked.title, 'STUDIO TOOLS');
+  assert.equal(locked.retiredReleases, false, 'the separate PLUGIN DROP section is gone');
   assert.equal(locked.beatInGrid, 0, 'MELTDOWN is not a FREE BEATS card');
   assert.equal(locked.beatText, false, 'the beat archive never lists MELTDOWN');
   assert.equal(locked.lockedClass, true, 'the card starts locked before the countdown lands');
   assert.equal(locked.lockedState, 'LOCKED');
   assert.match(locked.countdown, /^\d\d:\d\d:\d\d:\d\d$/, 'the locked card carries a D:H:M:S countdown');
-  assert.equal(locked.countdowns, 1, 'the view carries one hero countdown, not a duplicate rail clock');
+  assert.equal(locked.countdowns, 1, 'the card carries one countdown, not a duplicate rail clock');
   assert.equal(locked.notifyButtons, 1, 'one primary NOTIFY ME ON RELEASE CTA');
   assert.equal(locked.calendarButtons, 1, 'one subtle CALENDAR action');
   assert.equal(locked.reminderButtons, 0, 'the duplicate SET REMINDER button is gone');
@@ -1115,7 +1141,7 @@ test('kyrolll MELTDOWN is a plugin drop, locked until the countdown lands', asyn
   assert.equal(locked.lockHidden, false, 'the LOCKED overlay is visible');
   assert.equal(locked.toggleDisabled, true, 'the download CTA is disabled before unlock');
   assert.equal(locked.rows, 0, 'no download rows exist before unlock');
-  assert.equal(locked.links, 0, 'the locked view exposes no link');
+  assert.equal(locked.links, 0, 'the locked card exposes no link');
   assert.equal(locked.audio, 0, 'the plugin drop has no beat player');
   assert.equal(locked.plaqueHidden, true, 'the build plaque stays closed while locked');
 
@@ -1129,8 +1155,8 @@ test('kyrolll MELTDOWN is a plugin drop, locked until the countdown lands', asyn
   // Stand a few real seconds before the release: the page stays open, ticks to
   // zero and unlocks itself with the real artwork and release actions.
   const soon = new Date(releaseAt - 3500).toISOString();
-  await page.goto(`${base}/?view=releases&now=${encodeURIComponent(soon)}`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#yx-releases:not([hidden])');
+  await page.goto(`${base}/?view=tools&now=${encodeURIComponent(soon)}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#yx-tools:not([hidden])');
   await page.waitForFunction(() => !document.querySelector('[data-meltdown-card]').classList.contains('is-locked'), null, { timeout: 9000 });
   await page.waitForFunction(() => {
     const art = document.querySelector('[data-meltdown-art]');
@@ -1138,7 +1164,7 @@ test('kyrolll MELTDOWN is a plugin drop, locked until the countdown lands', asyn
   }, null, { timeout: 9000 });
 
   const unlocked = await page.evaluate(() => {
-    const section = document.querySelector('#yx-releases');
+    const section = document.querySelector('#yx-tools');
     const art = section.querySelector('[data-meltdown-art]');
     const toggle = section.querySelector('[data-meltdown-builds-toggle]');
     const plaque = document.querySelector('#meltdown-builds');
@@ -1151,6 +1177,7 @@ test('kyrolll MELTDOWN is a plugin drop, locked until the countdown lands', asyn
       lockHidden: section.querySelector('[data-meltdown-lock]').hidden,
       toggleDisabled: toggle.disabled,
       cta: toggle.textContent.replace(/\s+/g, ' ').trim(),
+      ctaLogo: toggle.querySelector('.brand-logo__flower')?.getAttribute('src'),
       rows: [...section.querySelectorAll('[data-meltdown-download]')].map((row) => ({
         key: row.getAttribute('data-meltdown-download'),
         tag: row.tagName,
@@ -1167,7 +1194,8 @@ test('kyrolll MELTDOWN is a plugin drop, locked until the countdown lands', asyn
   assert.match(unlocked.artAlt, /^kyrolll MELTDOWN/);
   assert.equal(unlocked.lockHidden, true, 'the LOCKED overlay departs');
   assert.equal(unlocked.toggleDisabled, false, 'the download CTA becomes live');
-  assert.match(unlocked.cta, /GET kyrolll MELTDOWN/i, 'the CTA names the real release');
+  assert.match(unlocked.cta, /GET\s+MELTDOWN/i, 'the CTA names the release');
+  assert.match(unlocked.ctaLogo, /assets\/kyrolll-logo\.png/, 'the CTA wears the real brand logo component');
   assert.deepEqual(unlocked.rows.map((row) => row.key), ['meltdown-mac-au', 'meltdown-mac-vst3'], 'the two real macOS builds are wired');
   assert.deepEqual(unlocked.rows.map((row) => row.tag), ['BUTTON', 'BUTTON'], 'release rows are buttons, not outbound links');
   assert.ok(unlocked.rows.every((row) => !row.href), 'no row emits an href');
@@ -1179,11 +1207,13 @@ test('kyrolll MELTDOWN is a plugin drop, locked until the countdown lands', asyn
   await page.locator('[data-meltdown-download="meltdown-mac-au"]').click();
   await page.waitForSelector('.app-gate');
   const gate = await page.evaluate(() => ({
-    kicker: document.querySelector('.app-gate .gate-panel__kicker')?.textContent,
+    kicker: document.querySelector('.app-gate .gate-panel__kicker')?.textContent.trim(),
+    kickerLogo: document.querySelector('.app-gate .gate-panel__kicker .brand-logo__flower')?.getAttribute('src'),
     title: document.querySelector('#app-gate-title')?.textContent,
     consent: document.querySelector('#app-gate-optin')?.checked,
   }));
-  assert.equal(gate.kicker, 'kyrolll MELTDOWN');
+  assert.match(gate.kicker, /MELTDOWN/, 'the gate kicker names the release beside the logo');
+  assert.match(gate.kickerLogo, /assets\/kyrolll-logo\.png/, 'the gate wears the real brand logo component');
   assert.equal(gate.title, 'UNLOCK YOUR PLUGIN DOWNLOAD');
   assert.equal(gate.consent, false, 'the gate starts with explicit consent unticked');
 
@@ -2714,7 +2744,11 @@ test('the brand keeps its own lettering and the category headers glitch on a slo
       footerMark: footerImg ? footerImg.getAttribute('src') : null,
       footerText: document.querySelector('.site-footer__brand').textContent.trim(),
       footerMarkHeight: footerImg ? Math.round(footerImg.getBoundingClientRect().height) : 0,
-      inlineFonts: [...document.querySelectorAll('.brand-name')].map((el) => getComputedStyle(el).fontFamily),
+      brandLogos: [...document.querySelectorAll('.brand-logo')].map((el) => ({
+        transform: getComputedStyle(el).textTransform,
+        flower: el.querySelector('.brand-logo__flower')?.getAttribute('src'),
+        wordmark: el.querySelector('.brand-logo__wordmark')?.getAttribute('src'),
+      })),
       titleFont: style('.yx-title').fontFamily,
       titleAnimation: style('.yx-title').animationName,
       titleDuration: style('.yx-title').animationDuration,
@@ -2728,8 +2762,13 @@ test('the brand keeps its own lettering and the category headers glitch on a slo
   assert.match(type.footerMark, /assets\/kyrolll-wordmark\.png/, 'the footer wears the same official graphic');
   assert.equal(type.footerText, '', 'no typeset wordmark is left in the footer');
   assert(type.footerMarkHeight >= 12 && type.footerMarkHeight <= 22, 'the footer signature keeps its size');
-  assert(type.inlineFonts.length >= 4, 'every inline mention of the brand carries the wordmark face');
-  assert(type.inlineFonts.every((font) => /Helvetica Neue/.test(font)), 'no inline mention falls back to the monospace');
+  assert(type.brandLogos.length >= 4, 'every brand mark renders the real logo component');
+  assert(type.brandLogos.every((logo) => /assets\/kyrolll-logo\.png/.test(logo.flower)),
+    'every brand mark carries the flower emblem');
+  assert(type.brandLogos.every((logo) => /assets\/kyrolll-wordmark\.png/.test(logo.wordmark)),
+    'every brand mark carries the official wordmark graphic');
+  assert(type.brandLogos.every((logo) => logo.transform === 'none'),
+    'the logo keeps the lowercase kyrolll identity');
   assert.match(type.titleFont, /mono/i, 'the category title is set in the code monospace');
   assert.match(type.navFont, /mono/i, 'the category menu is set in the code monospace');
   assert.equal(type.titleAnimation, 'yxGlitchTitle', 'the view title runs the glitch cycle');
@@ -3079,12 +3118,13 @@ test('the plugin drop notify gate is the only notify gate and logs the unified c
   await stubStudioNetwork(page);
 
   // The MELTDOWN drop carries MT-201, its release date and a drop-only opt-in.
-  await page.goto(`${base}/?view=releases&now=${encodeURIComponent(NOW)}`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('#yx-releases:not([hidden])');
+  await page.goto(`${base}/?view=tools&now=${encodeURIComponent(NOW)}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#yx-tools:not([hidden])');
   await page.locator('[data-meltdown-notify]').click();
   await page.waitForSelector('.app-gate__sheet');
   const dropGate = await page.evaluate(() => ({
-    kicker: document.querySelector('.app-gate__sheet .gate-panel__kicker')?.textContent,
+    kicker: document.querySelector('.app-gate__sheet .gate-panel__kicker')?.textContent.trim(),
+    kickerLogo: document.querySelector('.app-gate__sheet .gate-panel__kicker .brand-logo__flower')?.getAttribute('src'),
     badge: document.querySelector('[data-notify-badge-id]')?.textContent,
     badgeNote: document.querySelector('[data-notify-badge-note]')?.textContent,
     title: document.querySelector('#notify-gate-title')?.textContent,
@@ -3092,6 +3132,7 @@ test('the plugin drop notify gate is the only notify gate and logs the unified c
     optin: document.querySelector('.app-gate__sheet .gate-optin span')?.textContent,
   }));
   assert.match(dropGate.kicker, /MELTDOWN.*MT-201/i, 'the drop gate names the product and drop id');
+  assert.match(dropGate.kickerLogo, /assets\/kyrolll-logo\.png/, 'the drop gate header wears the real brand logo component');
   assert.equal(dropGate.badge, 'PLUGIN DROP // MT-201', 'the drop badge is the MT-201 plugin drop');
   assert.match(dropGate.badgeNote, /25 DEC 2026/, 'the drop badge shows the release date');
   assert.equal(dropGate.title, 'NOTIFY ME ON RELEASE');
@@ -3118,14 +3159,16 @@ test('the plugin drop notify gate is the only notify gate and logs the unified c
   assert.equal(posts[1].body.p_event_type, 'drop_interest');
   await page.locator('[data-notify-close]').click();
 
-  // The SOUL strip carries no second notify gate any more.
+  // MELTDOWN is the only notify gate inside TOOLS; SOUL carries none.
   await page.goto(`${base}/?view=tools&now=${encodeURIComponent('2026-11-10T12:00:00Z')}`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#yx-tools:not([hidden])');
   const toolsNotify = await page.evaluate(() => ({
-    buttons: document.querySelectorAll('#yx-tools [data-studio-notify], #yx-tools [data-meltdown-notify]').length,
+    meltdown: document.querySelectorAll('#yx-tools [data-meltdown-notify]').length,
+    soul: document.querySelectorAll('#yx-tools [data-studio-notify]').length,
     copy: /NOTIFY ME ON UPDATES/i.test(document.querySelector('#yx-tools').innerText),
   }));
-  assert.equal(toolsNotify.buttons, 0, 'the SOUL card and strip expose no notify button');
+  assert.equal(toolsNotify.meltdown, 1, 'MELTDOWN exposes the release notify button inside TOOLS');
+  assert.equal(toolsNotify.soul, 0, 'the SOUL card exposes no notify button');
   assert.equal(toolsNotify.copy, false, 'the SOUL update prompt is gone');
   assert.equal(posts.length, 2, 'the tools view writes nothing more');
 

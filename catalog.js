@@ -394,10 +394,10 @@
   ];
 
   // kyrolll MELTDOWN — MT-201 is a plug-in drop, not a beat. It lives in the
-  // dedicated PLUGIN DROP / RELEASES view, follows the same release/gate model
-  // as kyrolll MANAGER, and stays strictly locked until 2026-12-25T00:00:00 in
-  // the store's release timezone. The artwork and download files are never
-  // exposed before the clock lands.
+  // unified STUDIO TOOLS catalog alongside kyrolll SOUL, follows the same
+  // release/gate model as kyrolll MANAGER, and stays strictly locked until
+  // 2026-12-25T00:00:00 in the store's release timezone. The artwork and
+  // download files are never exposed before the clock lands.
   window.KYROlll_PLUGIN_DROP = {
     id: "MT-201",
     slug: "meltdown",

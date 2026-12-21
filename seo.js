@@ -111,12 +111,9 @@
     });
   }
 
+  /* The retired PLUGIN DROP route is an alias to TOOLS now. */
   function releases() {
-    set({
-      title: `PLUGIN DROP — kyrolll MELTDOWN (MT-201) | ${SITE}`,
-      description: `PLUGIN DROP ON ${SITE}: kyrolll MELTDOWN (MT-201) — A THERMAL CIRCUIT MELTER FOR AU AND VST3. LOCKED UNTIL 25 DECEMBER 2026; REAL RELEASE FILES OPEN WITH THE COUNTDOWN.`,
-      canonical: "/?view=releases",
-    });
+    tools();
   }
 
   function artworkView() {

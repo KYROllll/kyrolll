@@ -104,6 +104,39 @@ input::placeholder, textarea::placeholder { text-transform: uppercase; }
      never shout it into KYROLLL. */
   text-transform: none;
 }
+/* The real brand logo used in headers, cards and gates: the supplied flower
+   emblem beside the official wordmark graphic. It is images, so no transform
+   can shout the lowercase name, and it sits inline at the surrounding text
+   size. */
+.brand-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: .3em;
+  vertical-align: -.14em;
+  line-height: 1;
+  text-transform: none;
+  white-space: nowrap;
+}
+.brand-logo__flower {
+  display: block;
+  height: 1.18em;
+  width: auto;
+  object-fit: contain;
+  flex: none;
+}
+.brand-logo__wordmark {
+  display: block;
+  height: .82em;
+  width: auto;
+  object-fit: contain;
+  flex: none;
+}
+.studio-card__title .brand-logo { vertical-align: -.08em; }
+.yx-eyebrow .brand-logo,
+.yx-home__foot .brand-logo { margin: 0; }
+.studio-steps b .brand-logo,
+.studio-unblock__note b .brand-logo { vertical-align: -.18em; }
+
 /* The brand in plain-text runs (small mono print, navigation, the unblock
    steps, the certificate note and the generated credits/file names) keeps the
    same exact casing — these are authored in caps already, so lifting the
@@ -5938,7 +5971,8 @@ html { --yx-header-h: 64px; }
 .studio-hub__kicker span { margin: 0 7px; color: #3a3a3a; }
 .studio-hub__status { flex: 1 1 260px; max-width: 60ch; color: #5f5f5f; }
 .studio-hub__status > span { color: #fff; }
-.studio-hub__status span + span:not(.brand-name) { margin: 0 5px; color: #3a3a3a; }
+.studio-hub__status span + span:not(.brand-name):not(.brand-logo) { margin: 0 5px; color: #3a3a3a; }
+.studio-hub__status .brand-logo { margin: 0; }
 .studio-hub__meta {
   display: flex;
   flex: none;
@@ -6845,43 +6879,20 @@ html { --yx-header-h: 64px; }
   .yx-releases__actions { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* ---------- compact plugin catalog strip ---------------------------------- */
-.studio-plugin-strip {
-  max-width: 1180px;
-  margin: 24px auto 0;
-  padding: 20px;
-  border: 1px solid #1b1b1b;
-  background: #040404;
-}
-.studio-plugin-strip__head { margin-bottom: 14px; }
-.studio-plugin-strip__kicker { font-size: 8px; letter-spacing: .2em; color: #666; margin: 0 0 6px; }
-.studio-plugin-strip__title { font-size: 12px; letter-spacing: .16em; color: #fff; margin: 0; }
-.studio-plugin-strip__row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 14px;
-}
-.studio-plugin-strip__card {
-  display: grid;
-  grid-template-columns: 72px 1fr;
-  gap: 12px;
-  align-items: center;
-  padding: 10px;
-  border: 1px solid #1b1b1b;
-  background: #000;
-}
-.studio-plugin-strip__card img {
-  width: 72px; height: 72px; object-fit: contain; background: #000;
-}
-.studio-plugin-strip__name { font-size: 11px; letter-spacing: .12em; color: #fff; margin: 0 0 4px; }
-.studio-plugin-strip__meta { font-size: 9px; letter-spacing: .12em; color: #888; margin: 0; }
-
-/* ---------- plugin drop preview scale ------------------------------------- */
-.studio-card--meltdown { max-width: 460px; margin: 0 auto; }
-.yx-releases__vault-left { display: flex; justify-content: center; }
+/* ---------- plugin drop card: MELTDOWN lives in the TOOLS catalog -------- */
+.studio-card--meltdown { max-width: none; margin: 0; }
 .studio-card--meltdown .studio-card__visual--plugin .studio-card__plugin-img {
   padding: clamp(12px, 1.8vw, 22px);
 }
+.meltdown-release {
+  margin-top: 14px;
+  color: #8a8a8a;
+}
+.meltdown-release span { margin: 0 5px; color: #3a3a3a; }
+.meltdown-release [data-meltdown-released] { color: #d49a4a; margin: 0; }
+.meltdown-actions { margin-top: 18px; }
+.studio-card--meltdown .yx-releases__panel-note { margin-top: 10px; }
+.yx-releases__calendar.is-downloading { border-color: #666; color: #fff; }
 
 /* ---------- bottom audio preview dock ------------------------------------- */
 .yx-audio-dock {
@@ -6910,32 +6921,8 @@ html { --yx-header-h: 64px; }
 .yx-audio-dock__title { color: #fff; }
 .yx-audio-dock__meta { color: #888; }
 
-/* ---------- studio tools 2-column layout ---------------------------------- */
-.yx-tools__layout {
-  display: grid;
-  grid-template-columns: 380px minmax(0, 1fr);
-  align-items: start;
-  gap: 24px;
-  max-width: 1180px;
-  margin: 0 auto;
-}
-.yx-tools__layout-main,
-.yx-tools__layout-side { min-width: 0; }
-.yx-tools__layout-side {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
-  align-content: start;
-}
-.yx-tools__layout-side .studio-plugin-strip,
-.yx-tools__layout-side .studio-unblock {
-  max-width: none;
-  margin: 0;
-}
-@media (max-width: 900px) {
-  .yx-tools__layout { grid-template-columns: minmax(0, 1fr); }
-}
-
+/* The TOOLS catalog flows as one column: the product cards grid, then the
+   unblock terminal card anchored at the bottom. */
 /* ---------- minimal footer ------------------------------------------------ */
 
 .site-footer {
@@ -7235,7 +7222,10 @@ html.app-gate-open { overflow: hidden; }
    focus ring on the MELTDOWN drop (neutral white elsewhere). */
 .app-gate__sheet.notify-gate {
   position: relative;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   background:
     linear-gradient(158deg, rgba(30, 30, 30, .72) 0%, rgba(12, 12, 12, .66) 54%, rgba(6, 6, 6, .74) 100%);
   border: 1px solid rgba(255, 255, 255, .14);
@@ -7279,7 +7269,7 @@ html.app-gate-open { overflow: hidden; }
 .app-gate__sheet .gate-form { margin-bottom: 6px; }
 .app-gate__sheet .gate-panel__copy { margin-top: 0; }
 /* Notify gates carry a hairline identity plate: the plugin drop shows its drop
-   id and release date, the SOUL update strip shows its own label. */
+   id and release date. */
 .notify-gate__badge {
   display: flex;
   flex-wrap: wrap;
@@ -7298,8 +7288,8 @@ html.app-gate-open { overflow: hidden; }
 .notify-gate__badge span { color: #8c8c8c; }
 /* === THE BRAND PLUGIN DROP FORGED-IRON + WARM AMBER PALETTE (NOTIFY GATE) START ===
    The MELTDOWN release alert wears the drop's own warm amber on its identity
-   plate, its ambient glow and its email focus ring. The SOUL update gate stays
-   neutral white, so this accent never leaks into a general store surface. === */
+   plate, its ambient glow and its email focus ring, so this accent never
+   leaks into a general store surface. === */
 .app-gate__sheet.notify-gate--amber::before {
   background: radial-gradient(55% 55% at 50% 55%, rgba(212, 154, 74, .20), transparent 72%);
 }

@@ -31,7 +31,6 @@
   const home = document.querySelector(".yx-home:not(.yx-art):not(.yx-tools)");
   const artView = document.getElementById("yx-artwork");
   const toolsView = document.getElementById("yx-tools");
-  const releasesView = document.getElementById("yx-releases");
   const artGrid = document.getElementById("yx-art-grid");
   const artCount = document.querySelector("[data-yx-art-count]");
   const focus = document.getElementById("yx-focus");
@@ -113,7 +112,6 @@
     if (state.beat) { SEO.beat(state.beat); return; }
     if (state.art) { SEO.artwork(state.art); return; }
     if (state.view === "tools") { SEO.tools(); return; }
-    if (state.view === "releases") { SEO.releases(); return; }
     if (state.view === "art") { SEO.artworkView(); return; }
     SEO.home();
   }
@@ -122,7 +120,8 @@
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   }[char]));
   /* The wordmark stays lowercase inside an otherwise shouted title. */
-  const brandHTML = (value) => esc(value).replace(/\bkyrolll\b/gi, '<span class="brand-name">kyrolll</span>');
+  const BRAND_LOGO_HTML = '<span class="brand-logo" role="img" aria-label="kyrolll"><img class="brand-logo__flower" src="assets/kyrolll-logo.png?v=2" alt="" width="512" height="512" decoding="async"><img class="brand-logo__wordmark" src="assets/kyrolll-wordmark.png?v=2" alt="" width="429" height="100" decoding="async"></span>';
+  const brandHTML = (value) => esc(value).replace(/\bkyrolll\b/gi, BRAND_LOGO_HTML);
 
   /* The archive counts down: the newest release carries the highest number
      (e.g. 09), so the oldest record stays 01 as the collection grows. */
@@ -597,7 +596,9 @@
 
   const normalizeView = (kind) => {
     if (kind === "tools") return "tools";
-    if (kind === "releases" || kind === "release" || kind === "plugin-drop") return "releases";
+    /* The retired PLUGIN DROP route is kept only as an alias to TOOLS: the
+       plug-ins live in one unified studio catalog. */
+    if (kind === "releases" || kind === "release" || kind === "plugin-drop") return "tools";
     return (kind === "art" || kind === "artwork") ? "art" : "beats";
   };
 
@@ -608,7 +609,6 @@
     state.view = next;
     document.documentElement.classList.toggle("view-artwork", next === "art");
     document.documentElement.classList.toggle("view-tools", next === "tools");
-    document.documentElement.classList.toggle("view-releases", next === "releases");
     if (home) {
       home.hidden = next !== "beats";
       home.inert = next !== "beats";
@@ -620,10 +620,6 @@
     if (toolsView) {
       toolsView.hidden = next !== "tools";
       toolsView.inert = next !== "tools";
-    }
-    if (releasesView) {
-      releasesView.hidden = next !== "releases";
-      releasesView.inert = next !== "releases";
     }
     navLinks.forEach((link) => {
       const active = normalizeView(link.getAttribute("data-yx-view")) === next;
@@ -638,10 +634,6 @@
         url.searchParams.delete("focus");
       } else if (next === "tools") {
         url.searchParams.set("view", "tools");
-        url.searchParams.delete("artwork");
-        url.searchParams.delete("focus");
-      } else if (next === "releases") {
-        url.searchParams.set("view", "releases");
         url.searchParams.delete("artwork");
         url.searchParams.delete("focus");
       } else {
@@ -667,14 +659,16 @@
       return;
     }
     if (state.art) closeFocus(false, true);
-    if (query.get("view") === "tools") {
+    const rawView = query.get("view");
+    const wantsTools = rawView === "tools" || rawView === "releases" || rawView === "release" || rawView === "plugin-drop";
+    if (wantsTools) {
       if (state.beat) closeFocus(false, true);
       if (state.view !== "tools") setView("tools", false, false);
-      return;
-    }
-    if (query.get("view") === "releases") {
-      if (state.beat) closeFocus(false, true);
-      if (state.view !== "releases") setView("releases", false, false);
+      if (rawView !== "tools") {
+        const url = new URL(location.href);
+        url.searchParams.set("view", "tools");
+        history.replaceState({ view: "tools" }, "", url.pathname + url.search);
+      }
       return;
     }
     if (state.view !== "beats") setView("beats", false, false);
@@ -974,11 +968,16 @@
   renderGrid();
   renderArtGrid();
   const startInArt = params.get("view") === "artwork" || params.has("artwork");
-  const startInTools = !startInArt && params.get("view") === "tools";
-  const startInReleases = !startInArt && !startInTools && params.get("view") === "releases";
-  setView(startInArt ? "art" : startInTools ? "tools" : startInReleases ? "releases" : "beats", false, false);
+  const rawStartView = params.get("view");
+  const startInTools = !startInArt && (rawStartView === "tools" || rawStartView === "releases" || rawStartView === "release" || rawStartView === "plugin-drop");
+  setView(startInArt ? "art" : startInTools ? "tools" : "beats", false, false);
+  if (startInTools && rawStartView !== "tools") {
+    const url = new URL(location.href);
+    url.searchParams.set("view", "tools");
+    history.replaceState({ view: "tools" }, "", url.pathname + url.search);
+  }
   if (startInArt && params.get("artwork")) openArtwork(params.get("artwork"), false);
-  else if (!startInArt && !startInTools && !startInReleases && params.get("focus")) openItem(params.get("focus"), false);
+  else if (!startInArt && !startInTools && params.get("focus")) openItem(params.get("focus"), false);
 
   // Exposed for the smoke check and for the room's old callers, without making
   // any of this a public contract.

@@ -17,9 +17,7 @@
   "use strict";
 
   const section = document.getElementById("yx-tools");
-  const releaseSection = document.getElementById("yx-releases");
-  if (!section && !releaseSection) return;
-  const toolsSection = section || document.createElement("div");
+  if (!section) return;
 
   const qa = (selector, scope) => [...(scope || section).querySelectorAll(selector)];
   const setText = (selector, value) => {
@@ -272,7 +270,7 @@
 
   /* ---------------------------------------------------------------- tilt */
 
-  const tiltCards = [...document.querySelectorAll("#yx-tools [data-studio-tilt], #yx-releases [data-studio-tilt]")];
+  const tiltCards = [...document.querySelectorAll("#yx-tools [data-studio-tilt]")];
   const MAX_TILT = 5.5;
   let tiltFrame = 0;
   let tiltTarget = null;
@@ -366,10 +364,10 @@
   /* A download row is a button, not a link. The release asset is served with
      `Content-Disposition: attachment`, so a detached, invisible frame streams it
      to the browser's download manager while the storefront stays on screen. */
-  function downloadFrame(url) {
+  function downloadFrame(url, title) {
     const frame = document.createElement("iframe");
     frame.className = "studio-dl-frame";
-    frame.title = "MANAGER DOWNLOAD";
+    frame.title = title || "MANAGER DOWNLOAD";
     frame.tabIndex = -1;
     frame.setAttribute("aria-hidden", "true");
     frame.src = url;
@@ -377,6 +375,26 @@
     /* The frame keeps the response alive while the file streams; it is dropped
        well after any download manager has taken the transfer over. */
     window.setTimeout(() => frame.remove(), 120000);
+  }
+
+  /* One hand-over for every file on TOOLS: the MANAGER build rows and the
+     MELTDOWN calendar both pass through here. A named file (a generated
+     calendar blob) saves through a hidden download anchor so the browser keeps
+     the studio name; a remote release asset streams through the detached
+     frame. Both mark the triggering control with the turning flower. */
+  function handOverFile(url, row, filename) {
+    if (row && row.isConnected) markDownloading(row);
+    if (!filename) {
+      downloadFrame(url);
+      return;
+    }
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
   }
 
   /* The clicked row wears the brand flower while the transfer is handed over:
@@ -429,6 +447,16 @@
   const escapeHTML = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (c) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[c]));
+
+  /* The real brand logo (flower emblem + official wordmark) used in TOOLS and
+     the studio gates instead of a typeset `kyrolll` text mark. */
+  const BRAND_LOGO_HTML = '<span class="brand-logo" role="img" aria-label="kyrolll">' +
+    '<img class="brand-logo__flower" src="assets/kyrolll-logo.png?v=2" alt="" width="512" height="512" decoding="async">' +
+    '<img class="brand-logo__wordmark" src="assets/kyrolll-wordmark.png?v=2" alt="" width="429" height="100" decoding="async">' +
+    '</span>';
+  function brandifyHTML(value) {
+    return escapeHTML(value).replace(/\bkyrolll\b/gi, BRAND_LOGO_HTML);
+  }
 
   function setAppError(message) {
     if (!appGate) return;
@@ -531,19 +559,19 @@
     document.addEventListener("keydown", appGateEscape, true);
     const sheet = appGate.querySelector(".app-gate__sheet");
     sheet.innerHTML =
-      '<span class="gate-panel__kicker">' + escapeHTML(info.kicker || "kyrolll") + '</span>' +
+      '<span class="gate-panel__kicker">' + brandifyHTML(info.kicker || "kyrolll") + '</span>' +
       '<p class="notify-gate__badge" data-notify-badge>' +
         '<strong data-notify-badge-id>' + escapeHTML(info.badge || "") + '</strong>' +
         (info.badgeNote ? '<span data-notify-badge-note>' + escapeHTML(info.badgeNote) + '</span>' : '') +
       '</p>' +
       '<h2 class="gate-panel__title" id="notify-gate-title">' + escapeHTML(info.title || "NOTIFY ME ON RELEASE") + '</h2>' +
-      '<p class="gate-panel__copy">' + escapeHTML(info.copy || "ENTER YOUR EMAIL AND WE WILL TELL YOU WHEN THIS DROPS OR UPDATES.") + '</p>' +
+      '<p class="gate-panel__copy">' + brandifyHTML(info.copy || "ENTER YOUR EMAIL AND WE WILL TELL YOU WHEN THIS DROPS OR UPDATES.") + '</p>' +
       '<form class="gate-form" data-notify-form novalidate>' +
         '<label class="gate-field"><span class="gate-field__label">EMAIL</span>' +
           '<input class="gate-input" id="notify-gate-email" type="email" inputmode="email" autocomplete="off" spellcheck="false" placeholder="YOU@DOMAIN.COM" required>' +
         '</label>' +
         '<label class="gate-optin"><input type="checkbox" id="notify-gate-optin">' +
-          '<span>' + escapeHTML(info.optin || "EMAIL ME ABOUT NEW RELEASES AND UPDATES") + '</span></label>' +
+          '<span>' + brandifyHTML(info.optin || "EMAIL ME ABOUT NEW RELEASES AND UPDATES") + '</span></label>' +
       '</form>' +
       '<p class="gate-error" id="notify-gate-error" role="alert" hidden></p>' +
       '<div class="gate-panel__actions">' +
@@ -596,7 +624,7 @@
           });
         } catch (error) { /* best effort */ }
       }
-      sheet.innerHTML = '<p class="gate-panel__copy">' + escapeHTML(info.success || "YOU ARE ON THE LIST // WE WILL NOTIFY YOU ON RELEASE OR UPDATE.") + '</p>' +
+      sheet.innerHTML = '<p class="gate-panel__copy">' + brandifyHTML(info.success || "YOU ARE ON THE LIST // WE WILL NOTIFY YOU ON RELEASE OR UPDATE.") + '</p>' +
         '<div class="gate-panel__actions"><button type="button" class="kyrolll-btn" data-notify-close>CLOSE</button></div>';
       const closeBtn = sheet.querySelector("[data-notify-close]");
       if (closeBtn) closeBtn.addEventListener("click", () => closeAppGate());
@@ -705,8 +733,7 @@
   function startAppDownload(email, key, row, url) {
     Promise.resolve(recordAppSubscriber(email, key, row)).finally(() => {
       closeAppGate(false);
-      if (row && row.isConnected) markDownloading(row);
-      downloadFrame(url);
+      handOverFile(url, row);
     });
   }
 
@@ -720,7 +747,7 @@
     sheet.classList.add("gate-panel__card--code");
     const codeKicker = (activeGateMeta && activeGateMeta.kicker) || "kyrolll MANAGER";
     sheet.innerHTML =
-      '<span class="gate-panel__kicker">' + escapeHTML(codeKicker) + '</span>' +
+      '<span class="gate-panel__kicker">' + brandifyHTML(codeKicker) + '</span>' +
       '<h2 class="gate-panel__title" id="app-gate-title">VERIFY YOUR EMAIL</h2>' +
       '<p class="gate-panel__copy">WE SENT A 6-DIGIT CODE TO ' + escapeHTML(email) + '.</p>' +
       '<div class="otp-row"><div class="otp-boxes" role="group" aria-label="6-digit verification code">' +
@@ -879,7 +906,7 @@
       ? "PRESS SEND CODE TO GET A 6-DIGIT CODE"
       : "PRESS CONTINUE TO GET THE BUILD";
     sheet.innerHTML =
-      '<span class="gate-panel__kicker">' + escapeHTML(meta.kicker || "kyrolll MANAGER") + '</span>' +
+      '<span class="gate-panel__kicker">' + brandifyHTML(meta.kicker || "kyrolll MANAGER") + '</span>' +
       '<h2 class="gate-panel__title" id="app-gate-title">' + escapeHTML(meta.emailHeading || "UNLOCK YOUR APP DOWNLOAD") + '</h2>' +
       '<p class="gate-panel__copy">' + escapeHTML(meta.emailCopy || "ENTER YOUR EMAIL TO GET THE BUILD. WE SEND A CODE WHEN VERIFICATION IS ON.") + '</p>' +
       '<form class="gate-form" data-app-form novalidate>' +
@@ -1314,18 +1341,18 @@
      is loaded, the rows are built and the same email + code gate used by
      kyrolll MANAGER opens each build. */
   const drop = window.KYROlll_PLUGIN_DROP || null;
-  if (drop && releaseSection) {
-    const dropCard = releaseSection.querySelector("[data-meltdown-card]");
-    const dropMedia = releaseSection.querySelector("[data-meltdown-media]");
-    const dropArt = releaseSection.querySelector("[data-meltdown-art]");
-    const dropLock = releaseSection.querySelector("[data-meltdown-lock]");
-    const dropStatus = releaseSection.querySelector("[data-meltdown-status]");
-    const dropToggle = releaseSection.querySelector("[data-meltdown-builds-toggle]");
-    const dropCtaLabel = releaseSection.querySelector("[data-meltdown-cta-label]");
-    const dropRows = releaseSection.querySelector("[data-meltdown-rows]");
+  if (drop && section) {
+    const dropCard = section.querySelector("[data-meltdown-card]");
+    const dropMedia = section.querySelector("[data-meltdown-media]");
+    const dropArt = section.querySelector("[data-meltdown-art]");
+    const dropLock = section.querySelector("[data-meltdown-lock]");
+    const dropStatus = section.querySelector("[data-meltdown-status]");
+    const dropToggle = section.querySelector("[data-meltdown-builds-toggle]");
+    const dropCtaLabel = section.querySelector("[data-meltdown-cta-label]");
+    const dropRows = section.querySelector("[data-meltdown-rows]");
     const dropBuildsCard = document.getElementById("meltdown-builds");
     const dropBuildsHang = dropBuildsCard && dropBuildsCard.querySelector(".studio-builds__hang");
-    const dropBuildsClose = releaseSection.querySelector("[data-meltdown-builds-close]");
+    const dropBuildsClose = section.querySelector("[data-meltdown-builds-close]");
     const dropHelpers = window.KYROlll_HELPERS || {};
     let dropUnlocked = false;
     let dropTimer = 0;
@@ -1376,7 +1403,7 @@
         .replace(/,/g, "\\,");
     }
 
-    function downloadDropCalendar() {
+    function handOverDropCalendar(trigger) {
       const start = dropReleaseAt();
       if (start == null) return;
       const info = pluginDropIdentity();
@@ -1384,7 +1411,7 @@
       const lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
-        "PRODID:-//kyrolll//PLUGIN DROP//EN",
+        "PRODID:-//kyrolll//STUDIO TOOLS//EN",
         "CALSCALE:GREGORIAN",
         "METHOD:PUBLISH",
         "BEGIN:VEVENT",
@@ -1393,23 +1420,17 @@
         "DTSTART:" + icsStamp(start),
         "DTEND:" + icsStamp(end),
         "SUMMARY:" + icsText(info.name + " (" + info.id + ") RELEASE"),
-        "DESCRIPTION:" + icsText("kyrolll MELTDOWN (" + info.id + ") releases at 00:00. Open the store: https://www.kyrolll.store/?view=releases"),
-        "LOCATION:" + icsText("https://www.kyrolll.store/?view=releases"),
-        "URL:https://www.kyrolll.store/?view=releases",
+        "DESCRIPTION:" + icsText("kyrolll MELTDOWN (" + info.id + ") releases at 00:00. Open the store: https://www.kyrolll.store/?view=tools"),
+        "LOCATION:" + icsText("https://www.kyrolll.store/?view=tools"),
+        "URL:https://www.kyrolll.store/?view=tools",
         "END:VEVENT",
         "END:VCALENDAR",
         ""
       ];
       const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
       const href = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = href;
-      link.download = "kyrolll-" + info.id + "-release.ics";
-      link.style.display = "none";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+      handOverFile(href, trigger, "kyrolll-" + info.id + "-release.ics");
+      window.setTimeout(() => URL.revokeObjectURL(href), 4000);
     }
 
     function dropDownloadHref(item) {
@@ -1551,7 +1572,7 @@
       window.clearTimeout(dropTimeout);
       dropTimer = 0;
       dropTimeout = 0;
-      releaseSection.classList.add("is-unlocked");
+      section.classList.add("is-unlocked");
       if (dropCard) {
         dropCard.classList.remove("is-locked");
         dropCard.classList.add("is-unlocked");
@@ -1564,10 +1585,10 @@
         dropToggle.removeAttribute("aria-disabled");
       }
       if (dropCtaLabel) {
-        dropCtaLabel.innerHTML = 'GET <span class="brand-name">kyrolll</span> MELTDOWN';
+        dropCtaLabel.innerHTML = 'GET ' + BRAND_LOGO_HTML + ' MELTDOWN';
       }
       renderDropRows();
-      if (!releaseSection.hidden) setDropBuilds(true, false);
+      if (!section.hidden) setDropBuilds(true, false);
     }
 
     function tickDrop() {
@@ -1576,7 +1597,7 @@
         return;
       }
       const remaining = dropRemaining();
-      releaseSection.querySelectorAll("[data-meltdown-countdown]").forEach((node) => {
+      section.querySelectorAll("[data-meltdown-countdown]").forEach((node) => {
         node.textContent = formatDropCountdown(remaining);
       });
       if (dropStatus) dropStatus.textContent = "LOCKED";
@@ -1597,10 +1618,10 @@
 
     if (dropToggle) dropToggle.addEventListener("click", () => setDropBuilds(!dropBuildsOpen, true));
     if (dropBuildsClose) dropBuildsClose.addEventListener("click", () => setDropBuilds(false, true));
-    const dropCalendar = releaseSection.querySelector("[data-meltdown-calendar]");
+    const dropCalendar = section.querySelector("[data-meltdown-calendar]");
     if (dropCalendar) {
       dropCalendar.addEventListener("click", () => {
-        downloadDropCalendar();
+        handOverDropCalendar(dropCalendar);
         dropCalendar.dataset.calendarState = "added";
         window.setTimeout(() => { delete dropCalendar.dataset.calendarState; }, 2400);
       });
@@ -1612,7 +1633,7 @@
 
     if (typeof MutationObserver !== "undefined") {
       new MutationObserver(() => {
-        if (!releaseSection.hidden) {
+        if (!section.hidden) {
           if (dropUnlocked && !dropBuildsOpen) setDropBuilds(true, false);
           return;
         }
@@ -1625,7 +1646,7 @@
           }
           if (dropToggle) dropToggle.setAttribute("aria-expanded", "false");
         }
-      }).observe(releaseSection, { attributes: true, attributeFilter: ["hidden"] });
+      }).observe(section, { attributes: true, attributeFilter: ["hidden"] });
     }
 
     armDropClock();
