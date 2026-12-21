@@ -521,6 +521,9 @@
       success: "YOU ARE ON THE LIST // WE WILL NOTIFY YOU WHEN " + info.id + " RELEASES.",
       itemId: info.slug,
       itemTitle: info.name + " (" + info.id + ")",
+      calendar: true,
+      calendarLabel: "ADD TO CALENDAR (.ICS)",
+      calendarNote: "REMINDER FOR " + info.date + " AT 00:00",
       interestType: "plugin",
       itemSlug: info.slug,
       itemName: info.name,
@@ -577,7 +580,13 @@
       '<div class="gate-panel__actions">' +
         '<button type="button" class="kyrolll-btn kyrolll-btn--ghost" data-notify-cancel>CANCEL</button>' +
         '<button type="button" class="kyrolll-btn" data-notify-send disabled>' + escapeHTML(info.sendLabel || "NOTIFY ME") + '</button>' +
-      '</div>';
+      '</div>' +
+      (info.calendar
+        ? '<div class="notify-gate__calendar-row">' +
+            '<span class="notify-gate__calendar-note">' + escapeHTML(info.calendarNote || "ADD THE RELEASE TO YOUR CALENDAR") + '</span>' +
+            '<button type="button" class="notify-gate__calendar-btn" data-meltdown-calendar>' + escapeHTML(info.calendarLabel || "ADD TO CALENDAR (.ICS)") + '</button>' +
+          '</div>'
+        : '');
     const input = sheet.querySelector("#notify-gate-email");
     const optin = sheet.querySelector("#notify-gate-optin");
     const send = sheet.querySelector("[data-notify-send]");
@@ -1074,12 +1083,6 @@
       if (!url) return;
       openAppGate(key, row, url);
     });
-  });
-
-  document.addEventListener("click", (event) => {
-    const notify = event.target && event.target.closest ? event.target.closest("[data-meltdown-notify]") : null;
-    if (!notify) return;
-    openNotifyGate(dropNotifyMeta());
   });
 
   /* ------------------------------------------------------ all builds plaque */
@@ -1585,7 +1588,7 @@
         dropToggle.removeAttribute("aria-disabled");
       }
       if (dropCtaLabel) {
-        dropCtaLabel.innerHTML = 'GET ' + BRAND_LOGO_HTML + ' MELTDOWN';
+        dropCtaLabel.innerHTML = '<span>GET</span>' + BRAND_LOGO_HTML + '<span>MELTDOWN</span>';
       }
       renderDropRows();
       if (!section.hidden) setDropBuilds(true, false);
@@ -1616,16 +1619,23 @@
       });
     }
 
-    if (dropToggle) dropToggle.addEventListener("click", () => setDropBuilds(!dropBuildsOpen, true));
-    if (dropBuildsClose) dropBuildsClose.addEventListener("click", () => setDropBuilds(false, true));
-    const dropCalendar = section.querySelector("[data-meltdown-calendar]");
-    if (dropCalendar) {
-      dropCalendar.addEventListener("click", () => {
-        handOverDropCalendar(dropCalendar);
-        dropCalendar.dataset.calendarState = "added";
-        window.setTimeout(() => { delete dropCalendar.dataset.calendarState; }, 2400);
+    if (dropToggle) {
+      dropToggle.addEventListener("click", () => {
+        if (!dropUnlocked) {
+          openNotifyGate(dropNotifyMeta());
+          return;
+        }
+        setDropBuilds(!dropBuildsOpen, true);
       });
     }
+    if (dropBuildsClose) dropBuildsClose.addEventListener("click", () => setDropBuilds(false, true));
+    document.addEventListener("click", (event) => {
+      const trigger = event.target && event.target.closest ? event.target.closest("[data-meltdown-calendar]") : null;
+      if (!trigger) return;
+      handOverDropCalendar(trigger);
+      trigger.dataset.calendarState = "added";
+      window.setTimeout(() => { delete trigger.dataset.calendarState; }, 2400);
+    });
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Escape" || !dropBuildsOpen) return;
       setDropBuilds(false, true);

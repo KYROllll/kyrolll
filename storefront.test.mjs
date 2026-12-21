@@ -312,6 +312,8 @@ test('the TOOLS category shows the plug-in and MANAGER with live downloads and t
       return cards.every((bottom) => bottom <= unblock.top + 1);
     })(),
     cardTitles: [...document.querySelectorAll('#yx-tools .yx-tools__grid .studio-card__title')].map((node) => node.textContent.trim()),
+    cardHeights: [...document.querySelectorAll('#yx-tools .yx-tools__grid .studio-card')].map((node) => Math.round(node.getBoundingClientRect().height)),
+    ctaLogoFilter: getComputedStyle(document.querySelector('[data-studio-builds-toggle] .brand-logo__wordmark')).filter,
   }));
 
   assert.match(tools.url, /view=tools/, 'the studio tools view is addressable');
@@ -323,6 +325,8 @@ test('the TOOLS category shows the plug-in and MANAGER with live downloads and t
   assert.equal(tools.plugin, true);
   assert.equal(tools.meltdownCard, true, 'MELTDOWN lives inside TOOLS');
   assert.deepEqual(tools.cardTitles, ['SOUL', 'MELTDOWN'], 'the two plug-in cards sit side by side or stacked');
+  assert.equal(tools.cardHeights[0], tools.cardHeights[1], 'the SOUL and MELTDOWN cards match height on desktop');
+  assert.match(tools.ctaLogoFilter, /brightness\(0\)/, 'the CTA logo is rendered black on the light button');
   assert.equal(tools.strip, 0, 'the compact plugin strip is gone');
   assert.equal(tools.retiredReleases, false, 'the separate PLUGIN DROP section is gone');
   assert.equal(tools.unblockBelowCards, true, 'UNBLOCK IN ONE COMMAND is anchored below the plugin cards');
@@ -1117,6 +1121,7 @@ test('kyrolll MELTDOWN lives in TOOLS, locked until the countdown lands', async 
       artHidden: art.hidden,
       lockHidden: lock.hidden,
       toggleDisabled: toggle.disabled,
+      ctaLabel: (section.querySelector('[data-meltdown-cta-label]') || {}).textContent || '',
       rows: section.querySelectorAll('[data-meltdown-download]').length,
       links: card.querySelectorAll('a[href]').length,
       audio: card.querySelectorAll('audio, .beat-preview, .yx-player').length,
@@ -1133,24 +1138,45 @@ test('kyrolll MELTDOWN lives in TOOLS, locked until the countdown lands', async 
   assert.equal(locked.lockedState, 'LOCKED');
   assert.match(locked.countdown, /^\d\d:\d\d:\d\d:\d\d$/, 'the locked card carries a D:H:M:S countdown');
   assert.equal(locked.countdowns, 1, 'the card carries one countdown, not a duplicate rail clock');
-  assert.equal(locked.notifyButtons, 1, 'one primary NOTIFY ME ON RELEASE CTA');
-  assert.equal(locked.calendarButtons, 1, 'one subtle CALENDAR action');
+  assert.equal(locked.notifyButtons, 1, 'one clean registration CTA replaces the inline lock clutter');
+  assert.match(locked.ctaLabel, /REGISTER FOR RELEASE/i, 'the locked CTA is the registration action');
+  assert.equal(locked.calendarButtons, 0, 'the calendar action lives inside the registration modal, not inline');
   assert.equal(locked.reminderButtons, 0, 'the duplicate SET REMINDER button is gone');
   assert.equal(locked.artSrc, null, 'no real plugin artwork is loaded before unlock');
   assert.equal(locked.artHidden, true, 'the artwork image stays hidden before unlock');
   assert.equal(locked.lockHidden, false, 'the LOCKED overlay is visible');
-  assert.equal(locked.toggleDisabled, true, 'the download CTA is disabled before unlock');
+  assert.equal(locked.toggleDisabled, false, 'the registration CTA is live before unlock');
   assert.equal(locked.rows, 0, 'no download rows exist before unlock');
   assert.equal(locked.links, 0, 'the locked card exposes no link');
   assert.equal(locked.audio, 0, 'the plugin drop has no beat player');
   assert.equal(locked.plaqueHidden, true, 'the build plaque stays closed while locked');
 
+  await page.locator('[data-meltdown-notify]').click();
+  await page.waitForSelector('.app-gate__sheet.notify-gate');
+  const dropModal = await page.evaluate(() => ({
+    title: document.querySelector('#notify-gate-title')?.textContent,
+    badge: document.querySelector('[data-notify-badge-id]')?.textContent,
+    form: Boolean(document.querySelector('.app-gate__sheet [data-notify-form]')),
+    email: Boolean(document.querySelector('.app-gate__sheet #notify-gate-email')),
+    optin: Boolean(document.querySelector('.app-gate__sheet #notify-gate-optin')),
+    calendar: document.querySelector('.app-gate__sheet [data-meltdown-calendar]')?.textContent.trim(),
+    glass: getComputedStyle(document.querySelector('.app-gate__sheet')).backdropFilter,
+  }));
+  assert.equal(dropModal.badge, 'PLUGIN DROP // MT-201', 'the modal carries the MT-201 drop identity');
+  assert.equal(dropModal.form, true, 'the registration modal carries the email signup form');
+  assert.equal(dropModal.email, true, 'the signup form has the email field');
+  assert.equal(dropModal.optin, true, 'the signup form has the explicit opt-in');
+  assert.match(dropModal.calendar, /ADD TO CALENDAR \(\.ICS\)/i, 'the modal offers the .ics calendar action');
+  assert.match(dropModal.glass, /blur/, 'the modal wears the same dark-glass sheet as the MANAGER gate');
+
   const [calendarDownload] = await Promise.all([
     page.waitForEvent('download'),
-    page.locator('[data-meltdown-calendar]').click(),
+    page.locator('.app-gate__sheet [data-meltdown-calendar]').click(),
   ]);
   assert.match(calendarDownload.suggestedFilename(), /^kyrolll-MT-201-release\.ics$/,
     'the CALENDAR action hands over a real release calendar file');
+  await page.locator('[data-notify-cancel]').click();
+  await page.waitForFunction(() => !document.querySelector('.app-gate'));
 
   // Stand a few real seconds before the release: the page stays open, ticks to
   // zero and unlocks itself with the real artwork and release actions.
@@ -1194,7 +1220,7 @@ test('kyrolll MELTDOWN lives in TOOLS, locked until the countdown lands', async 
   assert.match(unlocked.artAlt, /^kyrolll MELTDOWN/);
   assert.equal(unlocked.lockHidden, true, 'the LOCKED overlay departs');
   assert.equal(unlocked.toggleDisabled, false, 'the download CTA becomes live');
-  assert.match(unlocked.cta, /GET\s+MELTDOWN/i, 'the CTA names the release');
+  assert.match(unlocked.cta, /GET\s*MELTDOWN/i, 'the CTA names the release');
   assert.match(unlocked.ctaLogo, /assets\/kyrolll-logo\.png/, 'the CTA wears the real brand logo component');
   assert.deepEqual(unlocked.rows.map((row) => row.key), ['meltdown-mac-au', 'meltdown-mac-vst3'], 'the two real macOS builds are wired');
   assert.deepEqual(unlocked.rows.map((row) => row.tag), ['BUTTON', 'BUTTON'], 'release rows are buttons, not outbound links');

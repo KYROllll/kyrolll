@@ -700,8 +700,9 @@ test("the storefront records distinct interests for beats, plugin drops and app 
   assert.match(studio, /interestType: "plugin",\s*itemSlug: info\.slug,\s*itemName: info\.name,\s*interestSource: "web",\s*interestCategory: "app_and_drops",\s*interestEventType: "drop_interest"/);
   assert.match(studio, /type: "app_download",\s*slug: "kyrolll-manager",\s*name: "kyrolll MANAGER",\s*source: "manager",\s*category: "app_and_drops",\s*eventType: "download"/);
   assert.match(studio, /interest: context\.interest/, "the app gate sends its interest with the subscriber save");
-  assert.match(html, /data-meltdown-notify>NOTIFY ME ON RELEASE<\/button>/);
-  assert.match(html, /data-meltdown-calendar>CALENDAR<\/button>/);
+  assert.match(html, /data-meltdown-builds-toggle[^>]*data-meltdown-notify[^>]*>[\s\S]*REGISTER FOR RELEASE/, "MELTDOWN carries one clean registration CTA");
+  assert.doesNotMatch(html, /data-meltdown-calendar/, "the calendar action lives inside the registration modal, not inline");
+  assert.match(studio, /data-meltdown-calendar/, "the registration modal carries the calendar action");
   assert.doesNotMatch(html, /data-meltdown-reminder|SET REMINDER/, "the duplicate reminder button is gone");
   assert.doesNotMatch(html, /data-studio-notify/, "the SOUL strip notify button is gone");
 });

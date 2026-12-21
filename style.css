@@ -136,6 +136,30 @@ input::placeholder, textarea::placeholder { text-transform: uppercase; }
 .yx-home__foot .brand-logo { margin: 0; }
 .studio-steps b .brand-logo,
 .studio-unblock__note b .brand-logo { vertical-align: -.18em; }
+/* The brand logo inside the light CTA reads black on white (the supplied art
+   is white ink), and inverts cleanly when the button flips to black on hover.
+   The label is a tight flex row so the injected mark adds no stray spaces. */
+.studio-cta__label {
+  display: inline-flex;
+  align-items: center;
+  gap: .38em;
+  min-width: 0;
+  line-height: 1;
+}
+.studio-cta .brand-logo {
+  gap: .16em;
+  margin: 0;
+  vertical-align: 0;
+}
+.studio-cta .brand-logo__flower,
+.studio-cta .brand-logo__wordmark {
+  filter: brightness(0);
+  transition: filter .2s ease;
+}
+.studio-cta:hover .brand-logo__flower,
+.studio-cta:hover .brand-logo__wordmark,
+.studio-cta:focus-visible .brand-logo__flower,
+.studio-cta:focus-visible .brand-logo__wordmark { filter: brightness(0) invert(1); }
 
 /* The brand in plain-text runs (small mono print, navigation, the unblock
    steps, the certificate note and the generated credits/file names) keeps the
@@ -5993,13 +6017,15 @@ html { --yx-header-h: 64px; }
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 380px));
   justify-content: start;
-  align-items: start;
+  align-items: stretch;
   gap: clamp(18px, 2vw, 22px) 16px;
   max-width: 1180px;
   margin: 0 auto;
 }
 .studio-card {
   position: relative;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   perspective: 1500px;
   opacity: 0;
@@ -6010,6 +6036,7 @@ html { --yx-header-h: 64px; }
 .studio-card__inner {
   position: relative;
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, .18);
@@ -6114,6 +6141,9 @@ html { --yx-header-h: 64px; }
   opacity: .5;
 }
 .studio-card__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
   padding: clamp(20px, 2.4vw, 30px);
   transform: translate3d(calc(var(--px, 0) * 4px), calc(var(--py, 0) * 3px), 0);
   transition: transform .45s cubic-bezier(.16, 1, .3, 1);
@@ -6172,7 +6202,7 @@ html { --yx-header-h: 64px; }
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 16px;
+  margin: 16px 0 22px;
 }
 .studio-chips li {
   padding: 5px 7px;
@@ -6186,7 +6216,7 @@ html { --yx-header-h: 64px; }
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 22px;
+  margin-top: auto;
   padding: 15px 16px;
   border: 1px solid #fff;
   background: #fff;
@@ -6419,15 +6449,19 @@ html { --yx-header-h: 64px; }
 .studio-card--meltdown .meltdown-lock__state {
   color: #d49a4a;
 }
-.studio-card--meltdown .studio-cta:not(:disabled) {
+.studio-card--meltdown.is-unlocked .studio-cta {
   border-color: #d49a4a;
-  color: #d49a4a;
 }
-.studio-card--meltdown .studio-cta:not(:disabled):hover,
-.studio-card--meltdown .studio-cta:not(:disabled):focus-visible {
+.studio-card--meltdown.is-unlocked .studio-cta:hover,
+.studio-card--meltdown.is-unlocked .studio-cta:focus-visible {
   background: #d49a4a;
+  border-color: #d49a4a;
   color: #0a0a0a;
 }
+.studio-card--meltdown .studio-cta:hover .brand-logo__flower,
+.studio-card--meltdown .studio-cta:hover .brand-logo__wordmark,
+.studio-card--meltdown .studio-cta:focus-visible .brand-logo__flower,
+.studio-card--meltdown .studio-cta:focus-visible .brand-logo__wordmark { filter: brightness(0); }
 /* === THE BRAND PLUGIN DROP FORGED-IRON + WARM AMBER PALETTE END === */
 
 /* ---------- plugin drop: strictly locked until the clock lands ------------ */
@@ -6890,9 +6924,6 @@ html { --yx-header-h: 64px; }
 }
 .meltdown-release span { margin: 0 5px; color: #3a3a3a; }
 .meltdown-release [data-meltdown-released] { color: #d49a4a; margin: 0; }
-.meltdown-actions { margin-top: 18px; }
-.studio-card--meltdown .yx-releases__panel-note { margin-top: 10px; }
-.yx-releases__calendar.is-downloading { border-color: #666; color: #fff; }
 
 /* ---------- bottom audio preview dock ------------------------------------- */
 .yx-audio-dock {
@@ -7286,6 +7317,42 @@ html.app-gate-open { overflow: hidden; }
 }
 .notify-gate__badge strong { color: #fff; font-weight: 400; }
 .notify-gate__badge span { color: #8c8c8c; }
+/* The MELTDOWN registration sheet pairs the email form with one quiet
+   calendar action, on the same dark-glass sheet as the MANAGER gate. */
+.notify-gate__calendar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, .12);
+}
+.notify-gate__calendar-note {
+  color: #8c8c8c;
+  font-size: 8px;
+  line-height: 1.8;
+  letter-spacing: .14em;
+}
+.notify-gate__calendar-btn {
+  padding: 9px 12px;
+  border: 1px solid rgba(255, 255, 255, .34);
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 8px;
+  letter-spacing: .16em;
+  cursor: pointer;
+  transition: background .16s ease, color .16s ease, border-color .16s ease;
+}
+.notify-gate__calendar-btn:hover,
+.notify-gate__calendar-btn:focus-visible,
+.notify-gate__calendar-btn[data-calendar-state="added"] {
+  border-color: #fff;
+  background: #fff;
+  color: #000;
+}
 /* === THE BRAND PLUGIN DROP FORGED-IRON + WARM AMBER PALETTE (NOTIFY GATE) START ===
    The MELTDOWN release alert wears the drop's own warm amber on its identity
    plate, its ambient glow and its email focus ring, so this accent never
