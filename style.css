@@ -131,7 +131,7 @@ input::placeholder, textarea::placeholder { text-transform: uppercase; }
   object-fit: contain;
   flex: none;
 }
-.studio-card__title .brand-logo { vertical-align: -.08em; }
+.studio-card__title .brand-logo { vertical-align: 0; flex: none; }
 .yx-eyebrow .brand-logo,
 .yx-home__foot .brand-logo { margin: 0; }
 .studio-steps b .brand-logo,
@@ -6161,6 +6161,8 @@ html { --yx-header-h: 64px; }
   letter-spacing: .2em;
 }
 .studio-card__title {
+  display: flex;
+  align-items: center;
   margin: 12px 0;
   color: #fff;
   font-family: var(--font-mono);
@@ -6168,6 +6170,7 @@ html { --yx-header-h: 64px; }
   font-weight: 700;
   line-height: .92;
   letter-spacing: -.02em;
+  white-space: nowrap;
 }
 /* The name inside the lockup keeps its bespoke cut; at display size the
    wordmark's .3em tracking would open a hole in the title, so it tightens
@@ -7335,6 +7338,83 @@ html.app-gate-open { overflow: hidden; }
   line-height: 1.8;
   letter-spacing: .14em;
 }
+/* An immediate release pass/receipt: a compact dark-glass ticket with a
+   barcode strip, shown the moment the CTA hands over the .ics file. The
+   optional email log sits underneath and never gates the pass. */
+.notify-pass {
+  margin: 14px 0 4px;
+  padding: 12px 13px;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 2px;
+  background:
+    linear-gradient(158deg, rgba(255, 255, 255, .075), rgba(255, 255, 255, .015));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+.notify-pass__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 9px;
+  border-bottom: 1px dashed rgba(255, 255, 255, .16);
+}
+.notify-pass__tag {
+  color: #fff;
+  font-size: 8px;
+  letter-spacing: .2em;
+}
+.notify-pass__status {
+  color: #8c8c8c;
+  font-size: 7px;
+  letter-spacing: .16em;
+  white-space: nowrap;
+}
+.notify-pass__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 14px;
+  margin: 11px 0 0;
+}
+.notify-pass__grid div { min-width: 0; }
+.notify-pass__grid dt {
+  color: #5f5f5f;
+  font-size: 7px;
+  letter-spacing: .18em;
+}
+.notify-pass__grid dd {
+  margin: 3px 0 0;
+  color: #fff;
+  font-size: 8px;
+  line-height: 1.6;
+  letter-spacing: .12em;
+  overflow-wrap: anywhere;
+}
+.notify-pass__barcode {
+  height: 18px;
+  margin: 12px 0 8px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .85) 0 2px, transparent 2px 5px, rgba(255, 255, 255, .55) 5px 6px, transparent 6px 9px);
+  opacity: .72;
+}
+.notify-pass__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #5f5f5f;
+  font-size: 7px;
+  letter-spacing: .15em;
+}
+.notify-gate__optional {
+  margin: 14px 0 9px;
+  color: #8c8c8c;
+  font-size: 7px;
+  line-height: 1.8;
+  letter-spacing: .16em;
+  text-align: left;
+}
+.notify-gate__optional strong { color: #fff; font-weight: 400; }
+.notify-gate__optional + .gate-field,
+.gate-field + .notify-gate__optional { margin-top: 0; }
 .notify-gate__calendar-btn {
   padding: 9px 12px;
   border: 1px solid rgba(255, 255, 255, .34);
@@ -7366,6 +7446,10 @@ html.app-gate-open { overflow: hidden; }
   border-color: #d49a4a;
   box-shadow: 0 0 0 3px rgba(212, 154, 74, .16), 0 0 22px rgba(212, 154, 74, .24);
 }
+.app-gate__sheet.notify-gate--amber .notify-pass { border-color: #3a2a18; }
+.app-gate__sheet.notify-gate--amber .notify-pass__head { border-bottom-color: #3a2a18; }
+.app-gate__sheet.notify-gate--amber .notify-pass__status { color: #d49a4a; }
+.app-gate__sheet.notify-gate--amber .notify-pass__barcode { opacity: .58; }
 /* === THE BRAND PLUGIN DROP FORGED-IRON + WARM AMBER PALETTE (NOTIFY GATE) END === */
 
 /* A blocked action stays dark and silver, so it never reads as the white

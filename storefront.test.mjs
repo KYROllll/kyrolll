@@ -313,6 +313,10 @@ test('the TOOLS category shows the plug-in and MANAGER with live downloads and t
     })(),
     cardTitles: [...document.querySelectorAll('#yx-tools .yx-tools__grid .studio-card__title')].map((node) => node.textContent.trim()),
     cardHeights: [...document.querySelectorAll('#yx-tools .yx-tools__grid .studio-card')].map((node) => Math.round(node.getBoundingClientRect().height)),
+    ctaTops: [...document.querySelectorAll('#yx-tools .yx-tools__grid .studio-card .studio-cta')].map((node) => node.getBoundingClientRect().top),
+    ctaBottoms: [...document.querySelectorAll('#yx-tools .yx-tools__grid .studio-card .studio-cta')].map((node) => node.getBoundingClientRect().bottom),
+    titleDisplays: [...document.querySelectorAll('#yx-tools .yx-tools__grid .studio-card__title')].map((node) => getComputedStyle(node).display),
+    titleLogoAligns: [...document.querySelectorAll('#yx-tools .yx-tools__grid .studio-card__title .brand-logo')].map((node) => getComputedStyle(node).verticalAlign),
     ctaLogoFilter: getComputedStyle(document.querySelector('[data-studio-builds-toggle] .brand-logo__wordmark')).filter,
   }));
 
@@ -326,6 +330,13 @@ test('the TOOLS category shows the plug-in and MANAGER with live downloads and t
   assert.equal(tools.meltdownCard, true, 'MELTDOWN lives inside TOOLS');
   assert.deepEqual(tools.cardTitles, ['SOUL', 'MELTDOWN'], 'the two plug-in cards sit side by side or stacked');
   assert.equal(tools.cardHeights[0], tools.cardHeights[1], 'the SOUL and MELTDOWN cards match height on desktop');
+  assert.equal(tools.ctaTops.length, 2, 'both product cards carry their white CTA');
+  assert.ok(Math.abs(tools.ctaTops[0] - tools.ctaTops[1]) < 0.5,
+    'the SOUL and MELTDOWN CTAs share one desktop baseline');
+  assert.ok(Math.abs(tools.ctaBottoms[0] - tools.ctaBottoms[1]) < 0.5,
+    'the SOUL and MELTDOWN CTA bottoms land together');
+  assert.deepEqual(tools.titleDisplays, ['flex', 'flex'], 'both card titles center the emblem and name on one flex row');
+  assert.deepEqual(tools.titleLogoAligns, ['0px', '0px'], 'the title emblem sits on the text baseline cleanly');
   assert.match(tools.ctaLogoFilter, /brightness\(0\)/, 'the CTA logo is rendered black on the light button');
   assert.equal(tools.strip, 0, 'the compact plugin strip is gone');
   assert.equal(tools.retiredReleases, false, 'the separate PLUGIN DROP section is gone');
@@ -1151,30 +1162,46 @@ test('kyrolll MELTDOWN lives in TOOLS, locked until the countdown lands', async 
   assert.equal(locked.audio, 0, 'the plugin drop has no beat player');
   assert.equal(locked.plaqueHidden, true, 'the build plaque stays closed while locked');
 
-  await page.locator('[data-meltdown-notify]').click();
+  const [passDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('[data-meltdown-notify]').click(),
+  ]);
+  assert.match(passDownload.suggestedFilename(), /^kyrolll-MT-201-release-pass\.ics$/,
+    'the release CTA immediately hands over the pass/receipt without asking for an email');
   await page.waitForSelector('.app-gate__sheet.notify-gate');
   const dropModal = await page.evaluate(() => ({
     title: document.querySelector('#notify-gate-title')?.textContent,
     badge: document.querySelector('[data-notify-badge-id]')?.textContent,
+    pass: Boolean(document.querySelector('.app-gate__sheet [data-notify-pass]')),
+    passFile: document.querySelector('.notify-pass__foot span')?.textContent,
     form: Boolean(document.querySelector('.app-gate__sheet [data-notify-form]')),
+    optional: document.querySelector('.notify-gate__optional')?.textContent.trim(),
     email: Boolean(document.querySelector('.app-gate__sheet #notify-gate-email')),
     optin: Boolean(document.querySelector('.app-gate__sheet #notify-gate-optin')),
+    required: document.querySelector('#notify-gate-email')?.required,
+    sendDisabled: document.querySelector('[data-notify-send]')?.disabled,
     calendar: document.querySelector('.app-gate__sheet [data-meltdown-calendar]')?.textContent.trim(),
     glass: getComputedStyle(document.querySelector('.app-gate__sheet')).backdropFilter,
   }));
-  assert.equal(dropModal.badge, 'PLUGIN DROP // MT-201', 'the modal carries the MT-201 drop identity');
-  assert.equal(dropModal.form, true, 'the registration modal carries the email signup form');
-  assert.equal(dropModal.email, true, 'the signup form has the email field');
-  assert.equal(dropModal.optin, true, 'the signup form has the explicit opt-in');
-  assert.match(dropModal.calendar, /ADD TO CALENDAR \(\.ICS\)/i, 'the modal offers the .ics calendar action');
-  assert.match(dropModal.glass, /blur/, 'the modal wears the same dark-glass sheet as the MANAGER gate');
+  assert.equal(dropModal.badge, 'PLUGIN DROP // MT-201', 'the pass card carries the MT-201 drop identity');
+  assert.equal(dropModal.title, 'RELEASE PASS SAVED', 'the card opens as a saved pass/receipt, not an email gate');
+  assert.equal(dropModal.pass, true, 'the card renders the visual release pass');
+  assert.equal(dropModal.passFile, 'kyrolll-MT-201-release-pass.ics', 'the pass names its real .ics file');
+  assert.equal(dropModal.form, true, 'the card still offers an optional email log');
+  assert.match(dropModal.optional, /OPTIONAL.*MT-201/i, 'the email log is explicitly optional');
+  assert.equal(dropModal.email, true, 'the optional form has the email field');
+  assert.equal(dropModal.required, false, 'the email field never gates the pass');
+  assert.equal(dropModal.optin, true, 'the optional form has the explicit opt-in');
+  assert.equal(dropModal.sendDisabled, true, 'the optional email button waits for a full optional form');
+  assert.match(dropModal.calendar, /DOWNLOAD PASS \(\.ICS\)/i, 'the card offers the .ics pass again');
+  assert.match(dropModal.glass, /blur/, 'the card wears the dark-glass sheet as the MANAGER gate');
 
   const [calendarDownload] = await Promise.all([
     page.waitForEvent('download'),
     page.locator('.app-gate__sheet [data-meltdown-calendar]').click(),
   ]);
-  assert.match(calendarDownload.suggestedFilename(), /^kyrolll-MT-201-release\.ics$/,
-    'the CALENDAR action hands over a real release calendar file');
+  assert.match(calendarDownload.suggestedFilename(), /^kyrolll-MT-201-release-pass\.ics$/,
+    'the pass action hands over the same release pass file again');
   await page.locator('[data-notify-cancel]').click();
   await page.waitForFunction(() => !document.querySelector('.app-gate'));
 
@@ -3146,7 +3173,12 @@ test('the plugin drop notify gate is the only notify gate and logs the unified c
   // The MELTDOWN drop carries MT-201, its release date and a drop-only opt-in.
   await page.goto(`${base}/?view=tools&now=${encodeURIComponent(NOW)}`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#yx-tools:not([hidden])');
-  await page.locator('[data-meltdown-notify]').click();
+  const [dropPass] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('[data-meltdown-notify]').click(),
+  ]);
+  assert.match(dropPass.suggestedFilename(), /^kyrolll-MT-201-release-pass\.ics$/,
+    'the drop CTA downloads the pass before any email is entered');
   await page.waitForSelector('.app-gate__sheet');
   const dropGate = await page.evaluate(() => ({
     kicker: document.querySelector('.app-gate__sheet .gate-panel__kicker')?.textContent.trim(),
@@ -3157,12 +3189,13 @@ test('the plugin drop notify gate is the only notify gate and logs the unified c
     copy: document.querySelector('.app-gate__sheet .gate-panel__copy')?.textContent,
     optin: document.querySelector('.app-gate__sheet .gate-optin span')?.textContent,
   }));
-  assert.match(dropGate.kicker, /MELTDOWN.*MT-201/i, 'the drop gate names the product and drop id');
-  assert.match(dropGate.kickerLogo, /assets\/kyrolll-logo\.png/, 'the drop gate header wears the real brand logo component');
+  assert.match(dropGate.kicker, /MELTDOWN.*MT-201/i, 'the drop card names the product and drop id');
+  assert.match(dropGate.kickerLogo, /assets\/kyrolll-logo\.png/, 'the drop card header wears the real brand logo component');
   assert.equal(dropGate.badge, 'PLUGIN DROP // MT-201', 'the drop badge is the MT-201 plugin drop');
   assert.match(dropGate.badgeNote, /25 DEC 2026/, 'the drop badge shows the release date');
-  assert.equal(dropGate.title, 'NOTIFY ME ON RELEASE');
+  assert.equal(dropGate.title, 'RELEASE PASS SAVED');
   assert.match(dropGate.copy, /MELTDOWN \(MT-201\).*25 DEC 2026/i);
+  assert.match(dropGate.copy, /OPTIONAL/i, 'the card marks the email log as optional');
   assert.match(dropGate.optin, /MT-201 PLUGIN DROP.*NOT GENERAL UPDATES/i, 'the consent copy is drop-specific');
 
   await page.locator('#notify-gate-email').fill('Drop.Fan@Example.com');

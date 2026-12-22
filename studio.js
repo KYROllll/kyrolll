@@ -497,6 +497,62 @@
     return node ? String(node.textContent || "").trim() : "";
   }
 
+  /* The MELTDOWN release pass is a real calendar/receipt file. It is handed
+     over the moment the locked CTA is pressed — before any email field is
+     seen — and the same helper backs the card's re-download action. */
+  function icsStamp(ms) {
+    return new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+  }
+
+  function icsText(value) {
+    return String(value == null ? "" : value)
+      .replace(/\\/g, "\\\\")
+      .replace(/\r?\n/g, "\\n")
+      .replace(/;/g, "\\;")
+      .replace(/,/g, "\\,");
+  }
+
+  function dropReleaseAtMs() {
+    const drop = window.KYROlll_PLUGIN_DROP || null;
+    if (!drop) return null;
+    const helpers = window.KYROlll_HELPERS || {};
+    if (typeof helpers.releaseAt === "function") return helpers.releaseAt(drop);
+    const parsed = Date.parse(drop.releaseAt);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  function handOverDropCalendar(trigger) {
+    const drop = window.KYROlll_PLUGIN_DROP || null;
+    const start = dropReleaseAtMs();
+    if (!drop || start == null) return false;
+    const info = pluginDropIdentity(drop);
+    const end = start + 60 * 60 * 1000;
+    const lines = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//kyrolll//STUDIO TOOLS//EN",
+      "CALSCALE:GREGORIAN",
+      "METHOD:PUBLISH",
+      "BEGIN:VEVENT",
+      "UID:" + info.slug + "-release-pass@kyrolll.store",
+      "DTSTAMP:" + icsStamp(Date.now()),
+      "DTSTART:" + icsStamp(start),
+      "DTEND:" + icsStamp(end),
+      "SUMMARY:" + icsText(info.name + " (" + info.id + ") RELEASE PASS"),
+      "DESCRIPTION:" + icsText("RELEASE PASS // " + info.id + " // " + info.date + " // " + info.formats + " // " + info.platforms + " // Open the store: https://www.kyrolll.store/?view=tools"),
+      "LOCATION:" + icsText("https://www.kyrolll.store/?view=tools"),
+      "URL:https://www.kyrolll.store/?view=tools",
+      "END:VEVENT",
+      "END:VCALENDAR",
+      ""
+    ];
+    const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+    const href = URL.createObjectURL(blob);
+    handOverFile(href, trigger, "kyrolll-" + info.id + "-release-pass.ics");
+    window.setTimeout(() => URL.revokeObjectURL(href), 4000);
+    return true;
+  }
+
   /* The MELTDOWN plugin drop carries its own copy, badge and interest row.
      It shows the drop id (MT-201) and release date and records a drop-specific
      opt-in in the unified app_and_drops category. */
@@ -504,26 +560,35 @@
     const info = pluginDropIdentity();
     const upperName = String(info.name || "kyrolll MELTDOWN").toUpperCase();
     const skin = upperName.replace(/^KYROLLL\s+/, "");
+    const dropName = info.name + " (" + info.id + ")";
     return {
       source: "plugin",
       sectionName: "STUDIO TOOLS",
-      surface: "drop notify gate",
+      surface: "drop release pass",
       category: "app_and_drops",
       kind: "plugin_drop",
       kicker: "kyrolll " + skin + " · " + info.id,
       tone: "amber",
       badge: "PLUGIN DROP // " + info.id,
       badgeNote: "RELEASES " + info.date + " · " + info.formats,
-      title: "NOTIFY ME ON RELEASE",
-      copy: "ENTER YOUR EMAIL AND WE WILL TELL YOU THE MOMENT " + upperName + " (" + info.id + ") RELEASES ON " + info.date + ".",
+      title: "RELEASE PASS SAVED",
+      copy: "YOUR " + upperName + " (" + info.id + ") RELEASE PASS IS SAVED. THE DROP LANDS ON " + info.date + " — ADD YOUR EMAIL BELOW IF YOU ALSO WANT A RELEASE ALERT (OPTIONAL).",
       optin: "EMAIL ME ABOUT THE " + info.id + " PLUGIN DROP — RELEASE ALERTS ONLY, NOT GENERAL UPDATES",
-      sendLabel: "NOTIFY ME",
+      sendLabel: "EMAIL ME TOO",
       success: "YOU ARE ON THE LIST // WE WILL NOTIFY YOU WHEN " + info.id + " RELEASES.",
+      passTag: "RELEASE PASS",
+      passStatus: "SAVED TO DEVICE — .ICS",
+      passFile: "kyrolll-" + info.id + "-release-pass.ics",
+      passId: "KYPASS // " + info.id,
+      dropName: dropName,
+      releaseDate: info.date,
+      formats: info.formats,
+      platforms: info.platforms,
       itemId: info.slug,
-      itemTitle: info.name + " (" + info.id + ")",
+      itemTitle: dropName,
       calendar: true,
-      calendarLabel: "ADD TO CALENDAR (.ICS)",
-      calendarNote: "REMINDER FOR " + info.date + " AT 00:00",
+      calendarLabel: "DOWNLOAD PASS (.ICS)",
+      calendarNote: "THE PASS IS SAVED — OPEN IT IN YOUR CALENDAR OR DOWNLOAD IT AGAIN.",
       interestType: "plugin",
       itemSlug: info.slug,
       itemName: info.name,
@@ -531,24 +596,30 @@
       interestCategory: "app_and_drops",
       interestEventType: "drop_interest",
       metadata: {
-        surface: "drop notify gate",
+        surface: "drop release pass",
         category: "app_and_drops",
         kind: "plugin_drop",
         product: info.name,
         dropId: info.id,
         release: info.date,
         itemSlug: info.slug,
-        actions: ["notify me"]
+        actions: ["release pass", "notify me"]
       }
     };
   }
 
-  /* A notify gate collects an address for a release or update announcement.
-     It writes to the shared subscriber register (with the surface's interest
-     row) and never starts a download. */
+  /* The notify card is a dark-glass release pass/receipt, not an email-first
+     gate: opening it immediately hands over the .ics pass/receipt, shows the
+     ticket, and keeps the email log completely optional. The logged opt-in
+     still writes to the shared subscriber register with the surface's interest
+     row exactly as before. */
   function openNotifyGate(meta) {
     if (appGate) closeAppGate(false);
     const info = meta || {};
+    const trigger = document.activeElement && document.activeElement.closest
+      ? document.activeElement.closest("[data-meltdown-notify]")
+      : null;
+    handOverDropCalendar(trigger || section.querySelector("[data-meltdown-notify]"));
     appGateFocus = document.activeElement;
     appGate = document.createElement("div");
     appGate.className = "app-gate";
@@ -567,24 +638,39 @@
         '<strong data-notify-badge-id>' + escapeHTML(info.badge || "") + '</strong>' +
         (info.badgeNote ? '<span data-notify-badge-note>' + escapeHTML(info.badgeNote) + '</span>' : '') +
       '</p>' +
-      '<h2 class="gate-panel__title" id="notify-gate-title">' + escapeHTML(info.title || "NOTIFY ME ON RELEASE") + '</h2>' +
-      '<p class="gate-panel__copy">' + brandifyHTML(info.copy || "ENTER YOUR EMAIL AND WE WILL TELL YOU WHEN THIS DROPS OR UPDATES.") + '</p>' +
+      '<h2 class="gate-panel__title" id="notify-gate-title">' + escapeHTML(info.title || "RELEASE PASS SAVED") + '</h2>' +
+      '<p class="gate-panel__copy">' + brandifyHTML(info.copy || "YOUR RELEASE PASS IS SAVED. ADD YOUR EMAIL BELOW IF YOU ALSO WANT A RELEASE ALERT (OPTIONAL).") + '</p>' +
+      '<div class="notify-pass" data-notify-pass>' +
+        '<div class="notify-pass__head">' +
+          '<span class="notify-pass__tag">' + escapeHTML(info.passTag || "RELEASE PASS") + '</span>' +
+          '<span class="notify-pass__status" data-notify-pass-status>' + escapeHTML(info.passStatus || "SAVED TO DEVICE — .ICS") + '</span>' +
+        '</div>' +
+        '<dl class="notify-pass__grid">' +
+          '<div><dt>DROP</dt><dd>' + escapeHTML(info.dropName || info.itemTitle || "") + '</dd></div>' +
+          '<div><dt>RELEASE</dt><dd>' + escapeHTML(info.releaseDate || "") + '</dd></div>' +
+          '<div><dt>FORMATS</dt><dd>' + escapeHTML(info.formats || "") + '</dd></div>' +
+          '<div><dt>PLATFORMS</dt><dd>' + escapeHTML(info.platforms || "") + '</dd></div>' +
+        '</dl>' +
+        '<div class="notify-pass__barcode" aria-hidden="true"></div>' +
+        '<div class="notify-pass__foot"><span>' + escapeHTML(info.passFile || "") + '</span><span>' + escapeHTML(info.passId || "") + '</span></div>' +
+      '</div>' +
       '<form class="gate-form" data-notify-form novalidate>' +
+        '<p class="notify-gate__optional"><strong>OPTIONAL</strong> — EMAIL ME WHEN ' + escapeHTML(info.dropName || "THIS DROP") + ' RELEASES</p>' +
         '<label class="gate-field"><span class="gate-field__label">EMAIL</span>' +
-          '<input class="gate-input" id="notify-gate-email" type="email" inputmode="email" autocomplete="off" spellcheck="false" placeholder="YOU@DOMAIN.COM" required>' +
+          '<input class="gate-input" id="notify-gate-email" type="email" inputmode="email" autocomplete="off" spellcheck="false" placeholder="YOU@DOMAIN.COM">' +
         '</label>' +
         '<label class="gate-optin"><input type="checkbox" id="notify-gate-optin">' +
           '<span>' + brandifyHTML(info.optin || "EMAIL ME ABOUT NEW RELEASES AND UPDATES") + '</span></label>' +
       '</form>' +
       '<p class="gate-error" id="notify-gate-error" role="alert" hidden></p>' +
       '<div class="gate-panel__actions">' +
-        '<button type="button" class="kyrolll-btn kyrolll-btn--ghost" data-notify-cancel>CANCEL</button>' +
-        '<button type="button" class="kyrolll-btn" data-notify-send disabled>' + escapeHTML(info.sendLabel || "NOTIFY ME") + '</button>' +
+        '<button type="button" class="kyrolll-btn kyrolll-btn--ghost" data-notify-cancel>CLOSE</button>' +
+        '<button type="button" class="kyrolll-btn" data-notify-send disabled>' + escapeHTML(info.sendLabel || "EMAIL ME TOO") + '</button>' +
       '</div>' +
       (info.calendar
         ? '<div class="notify-gate__calendar-row">' +
-            '<span class="notify-gate__calendar-note">' + escapeHTML(info.calendarNote || "ADD THE RELEASE TO YOUR CALENDAR") + '</span>' +
-            '<button type="button" class="notify-gate__calendar-btn" data-meltdown-calendar>' + escapeHTML(info.calendarLabel || "ADD TO CALENDAR (.ICS)") + '</button>' +
+            '<span class="notify-gate__calendar-note">' + escapeHTML(info.calendarNote || "THE PASS IS SAVED — ADD IT TO YOUR CALENDAR OR DOWNLOAD IT AGAIN.") + '</span>' +
+            '<button type="button" class="notify-gate__calendar-btn" data-meltdown-calendar>' + escapeHTML(info.calendarLabel || "DOWNLOAD PASS (.ICS)") + '</button>' +
           '</div>'
         : '');
     const input = sheet.querySelector("#notify-gate-email");
@@ -593,16 +679,16 @@
     const cancel = sheet.querySelector("[data-notify-cancel]");
     const err = sheet.querySelector("#notify-gate-error");
     const refresh = () => {
-      const ok = isEmailAddress(String(input.value || "").trim()) && !!optin.checked;
-      send.disabled = !ok;
-      if (ok) { err.hidden = true; err.textContent = ""; }
+      const ok = isEmailAddress(String(input && input.value || "").trim()) && !!(optin && optin.checked);
+      if (send) send.disabled = !ok;
+      if (ok && err) { err.hidden = true; err.textContent = ""; }
     };
     if (input) input.addEventListener("input", refresh);
     if (optin) optin.addEventListener("change", refresh);
     if (cancel) cancel.addEventListener("click", () => closeAppGate());
     if (send) send.addEventListener("click", async () => {
-      const email = String(input.value || "").trim();
-      if (!isEmailAddress(email) || !optin.checked) return;
+      const email = String(input && input.value || "").trim();
+      if (!isEmailAddress(email) || !optin || !optin.checked) return;
       send.disabled = true;
       const subs = window.KYROlll_SUBSCRIBERS;
       if (subs && typeof subs.save === "function") {
@@ -633,12 +719,18 @@
           });
         } catch (error) { /* best effort */ }
       }
-      sheet.innerHTML = '<p class="gate-panel__copy">' + brandifyHTML(info.success || "YOU ARE ON THE LIST // WE WILL NOTIFY YOU ON RELEASE OR UPDATE.") + '</p>' +
-        '<div class="gate-panel__actions"><button type="button" class="kyrolll-btn" data-notify-close>CLOSE</button></div>';
-      const closeBtn = sheet.querySelector("[data-notify-close]");
-      if (closeBtn) closeBtn.addEventListener("click", () => closeAppGate());
+      const copyEl = sheet.querySelector(".gate-panel__copy");
+      if (copyEl) copyEl.innerHTML = brandifyHTML(info.success || "YOU ARE ON THE LIST // WE WILL NOTIFY YOU ON RELEASE OR UPDATE.");
+      const form = sheet.querySelector("[data-notify-form]");
+      if (form) form.remove();
+      const actions = sheet.querySelector(".gate-panel__actions");
+      if (actions) {
+        actions.innerHTML = '<button type="button" class="kyrolll-btn" data-notify-close>CLOSE</button>';
+        const closeBtn = actions.querySelector("[data-notify-close]");
+        if (closeBtn) closeBtn.addEventListener("click", () => closeAppGate());
+      }
     });
-    window.setTimeout(() => { try { input.focus({ preventScroll: true }); } catch (error) {} }, 40);
+    window.setTimeout(() => { try { if (input) input.focus({ preventScroll: true }); } catch (error) {} }, 40);
   }
 
   /* One gate serves every build surface: the MANAGER desktop app and the
@@ -1392,48 +1484,6 @@
       if (dropHelpers.msUntilRelease) return dropHelpers.msUntilRelease(drop);
       const at = dropReleaseAt();
       return at == null ? 0 : Math.max(0, at - Date.now());
-    }
-
-    function icsStamp(ms) {
-      return new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
-    }
-
-    function icsText(value) {
-      return String(value == null ? "" : value)
-        .replace(/\\/g, "\\\\")
-        .replace(/\r?\n/g, "\\n")
-        .replace(/;/g, "\\;")
-        .replace(/,/g, "\\,");
-    }
-
-    function handOverDropCalendar(trigger) {
-      const start = dropReleaseAt();
-      if (start == null) return;
-      const info = pluginDropIdentity();
-      const end = start + 60 * 60 * 1000;
-      const lines = [
-        "BEGIN:VCALENDAR",
-        "VERSION:2.0",
-        "PRODID:-//kyrolll//STUDIO TOOLS//EN",
-        "CALSCALE:GREGORIAN",
-        "METHOD:PUBLISH",
-        "BEGIN:VEVENT",
-        "UID:" + info.slug + "-release@kyrolll.store",
-        "DTSTAMP:" + icsStamp(Date.now()),
-        "DTSTART:" + icsStamp(start),
-        "DTEND:" + icsStamp(end),
-        "SUMMARY:" + icsText(info.name + " (" + info.id + ") RELEASE"),
-        "DESCRIPTION:" + icsText("kyrolll MELTDOWN (" + info.id + ") releases at 00:00. Open the store: https://www.kyrolll.store/?view=tools"),
-        "LOCATION:" + icsText("https://www.kyrolll.store/?view=tools"),
-        "URL:https://www.kyrolll.store/?view=tools",
-        "END:VEVENT",
-        "END:VCALENDAR",
-        ""
-      ];
-      const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
-      const href = URL.createObjectURL(blob);
-      handOverFile(href, trigger, "kyrolll-" + info.id + "-release.ics");
-      window.setTimeout(() => URL.revokeObjectURL(href), 4000);
     }
 
     function dropDownloadHref(item) {
