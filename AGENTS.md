@@ -965,6 +965,20 @@ reader, and it uses the service-role key.
   migrations' contract, the bridge's normalisation, section defaulting, metadata cleaning,
   skip and error paths, the two gate wirings, the ticket RPC, and the legacy broadcast
   helper contract (payload, de-duplication and batch sizes).
+- **Interaction analytics are anonymous (`site_events` + `event_counters`).**
+  `supabase/migrations/20261222000000_site_events_and_counters.sql` adds
+  `site_events` (one row per interaction) and `event_counters` (an incrementing
+  total keyed by event + surface + category + item_slug), written through the
+  `track_site_event` RPC. Both tables are locked to the service role and hold no
+  email, address or phone column; the RPC drops identity-like metadata keys or
+  email-shaped values. `site-events.js` exposes `window.KYROlll_EVENTS.track`
+  (bounded event names `button_click`, `ics_download`, `modal_open`,
+  `beat_action`, `plugin_action`, no email field, never rejects, skipped when
+  Supabase is off); `studio.js`, `script.js` and `storefront.js` call it for
+  button clicks, .ics downloads, modal opens and beat/plugin actions. The
+  MELTDOWN MT-201 modal is calendar-only: its CTA reads `RELEASE PASS (.ICS)`,
+  it hands over the `.ics` immediately and explains the next step with no email
+  field, no marketing opt-in and no subscriber write.
 
 ## Free downloads, the package menu and the gates
 

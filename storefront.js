@@ -261,6 +261,12 @@
 
   /* Calendar-first reminder for a scheduled record. Built by the shared
      catalog helper, so beats and the MT-201 drop produce the same .ics shape. */
+  /* Anonymous interaction analytics (no email collection). Best-effort only. */
+  function trackEvent(event, details) {
+    const api = window.KYROlll_EVENTS;
+    if (api && typeof api.track === "function") api.track(event, details);
+  }
+
   function calendarButtonHTML(beat) {
     return `<button class="yx-calendar-btn" type="button" data-yx-calendar="${esc(beat.id)}">ADD TO CALENDAR (.ICS)</button>`;
   }
@@ -282,6 +288,13 @@
       trigger.dataset.calendarState = "added";
       window.setTimeout(() => { delete trigger.dataset.calendarState; }, 2400);
     }
+    trackEvent("ics_download", {
+      surface: "beat focus",
+      category: "beats",
+      itemSlug: String(beat.slug || beat.id || ""),
+      itemName: String(beat.title || ""),
+      metadata: { kind: "beat", file: file.filename || "" }
+    });
     return true;
   }
 
@@ -460,6 +473,13 @@
     focus.classList.add("is-open");
     focus.focus({ preventScroll: true });
     if (from && !reduced.matches) zoomIn(from, seq);
+    trackEvent(kind === "art" ? "beat_action" : "modal_open", {
+      surface: kind === "art" ? "artwork view" : "beat focus",
+      category: "beats",
+      itemSlug: String(item.slug || item.id || ""),
+      itemName: String(item.title || ""),
+      metadata: { kind: kind, action: "open" }
+    });
   }
 
   function openItem(id, push) {
@@ -903,12 +923,26 @@
     const calendar = event.target.closest("[data-yx-calendar]");
     if (calendar) {
       if (!state.beat) return;
+      trackEvent("button_click", {
+        surface: "beat focus",
+        category: "beats",
+        itemSlug: String(state.beat.slug || state.beat.id || ""),
+        itemName: String(state.beat.title || ""),
+        metadata: { control: "add-to-calendar" }
+      });
       handOverCalendar(state.beat, calendar);
       return;
     }
     const button = event.target.closest("[data-yx-pack]");
     if (!button || !state.beat) return;
     if (isLocked(state.beat) || !isReleased(state.beat)) return;
+    trackEvent("beat_action", {
+      surface: "beat focus",
+      category: "beats",
+      itemSlug: String(state.beat.slug || state.beat.id || ""),
+      itemName: String(state.beat.title || ""),
+      metadata: { action: "select-package", package: String(button.getAttribute("data-yx-pack") || "") }
+    });
     if (!window.KYROlll_DOWNLOADS || !window.KYROlll_DOWNLOADS.start) return;
     const row = button.closest("[data-yx-pack-row]");
     if (!row) return;

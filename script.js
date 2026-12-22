@@ -224,6 +224,12 @@ function lockedButtonHTML(beat) {
       </button>`;
 }
 
+/* Anonymous interaction analytics (no email collection). Best-effort only. */
+function trackEvent(event, details) {
+  const api = window.KYROlll_EVENTS;
+  if (api && typeof api.track === "function") api.track(event, details);
+}
+
 /* A calendar-first reminder for a scheduled beat. It builds the .ics with the
    shared catalog helper, so no download path or asset URL is ever included. */
 function beatCalendarHTML(beat) {
@@ -250,6 +256,13 @@ function handOverBeatCalendar(beat, trigger) {
     trigger.dataset.calendarState = "added";
     window.setTimeout(() => { delete trigger.dataset.calendarState; }, 2400);
   }
+  trackEvent("ics_download", {
+    surface: "beat card",
+    category: "beats",
+    itemSlug: String((beat && (beat.slug || beat.id)) || ""),
+    itemName: String((beat && beat.title) || ""),
+    metadata: { kind: "beat", file: file.filename || "" }
+  });
   return true;
 }
 
@@ -625,7 +638,16 @@ document.addEventListener("click", (e) => {
   const beat = (window.KYROlll_HELPERS && window.KYROlll_HELPERS.beatById)
     ? window.KYROlll_HELPERS.beatById(calendar.getAttribute("data-beat-calendar"))
     : null;
-  if (beat) handOverBeatCalendar(beat, calendar);
+  if (beat) {
+    trackEvent("button_click", {
+      surface: "beat card",
+      category: "beats",
+      itemSlug: String(beat.slug || beat.id || ""),
+      itemName: String(beat.title || ""),
+      metadata: { control: "add-to-calendar" }
+    });
+    handOverBeatCalendar(beat, calendar);
+  }
 });
 
 grid.addEventListener("click", (e) => {

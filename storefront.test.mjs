@@ -975,24 +975,33 @@ test('the app gate verifies the code and records the subscriber in Supabase', as
     'a verified code closes the gate');
   assert.equal(await page.evaluate(() => document.querySelector('[data-studio-build="macArm64"]').classList.contains('is-downloading')), true,
     'the verified download starts');
-  assert.equal(posts.length, 2, 'the verified address reaches the subscriber register and gets its interest event');
-  assert.match(posts[0].url, /\/rest\/v1\/rpc\/subscribe_drop_subscriber$/, 'the write goes through the atomic subscribe RPC');
-  assert.match(posts[1].url, /\/rest\/v1\/rpc\/record_subscriber_interest$/, 'the interest log follows the subscriber write');
-  assert.equal(posts[1].body.p_email, 'fan@example.com');
-  assert.equal(posts[1].body.p_interest_type, 'app_download', 'the MANAGER download is an app_download interest');
-  assert.equal(posts[1].body.p_item_slug, 'kyrolll-manager', 'the app itself is the targeted item');
-  assert.equal(posts[1].body.p_source, 'manager', 'the interest source names the manager gate');
-  assert.equal(posts[1].body.p_category, 'app_and_drops', 'the MANAGER download sits in app_and_drops');
-  assert.equal(posts[1].body.p_event_type, 'download', 'the MANAGER download is a download event');
-  assert.equal(posts[0].body.p_email, 'fan@example.com', 'the verified address is recorded, lower-cased');
-  assert.equal(posts[0].body.p_source, 'app', 'the MANAGER gate is recorded as an app opt-in');
-  assert.equal(posts[0].body.p_opted_in, true, 'the explicit opt-in is recorded');
-  assert.equal(posts[0].body.p_verified, true, 'the verified state travels with it');
-  assert.equal(posts[0].body.p_section, 'STUDIO TOOLS', 'the opt-in names the store section it came from');
-  assert.equal(posts[0].body.p_item_id, 'macArm64', 'the released build is the item');
-  assert.match(posts[0].body.p_item_title, /MANAGER/, 'the item title names the product');
-  assert.equal(posts[0].body.p_metadata.surface, 'app gate', 'the flow records where it happened');
-  assert.equal(posts[0].body.p_metadata.build.key, 'macArm64', 'the build context travels with the address');
+  const subscriberPosts = posts.filter((post) => /subscribe_drop_subscriber|record_subscriber_interest/.test(post.url));
+  const analyticsPosts = posts.filter((post) => /track_site_event/.test(post.url));
+  assert.equal(subscriberPosts.length, 2, 'the verified address reaches the subscriber register and gets its interest event');
+  assert.ok(analyticsPosts.length >= 2, 'the build click and gate open record anonymous analytics');
+  for (const post of analyticsPosts) {
+    assert.equal(post.body.p_email, undefined, 'analytics carries no email');
+    assert.doesNotMatch(JSON.stringify(post.body), /@/, 'analytics carries no address');
+  }
+  assert.ok(analyticsPosts.some((post) => post.body.p_event === 'button_click'), 'the build row click is counted');
+  assert.ok(analyticsPosts.some((post) => post.body.p_event === 'modal_open'), 'the gate open is counted');
+  assert.match(subscriberPosts[0].url, /\/rest\/v1\/rpc\/subscribe_drop_subscriber$/, 'the write goes through the atomic subscribe RPC');
+  assert.match(subscriberPosts[1].url, /\/rest\/v1\/rpc\/record_subscriber_interest$/, 'the interest log follows the subscriber write');
+  assert.equal(subscriberPosts[1].body.p_email, 'fan@example.com');
+  assert.equal(subscriberPosts[1].body.p_interest_type, 'app_download', 'the MANAGER download is an app_download interest');
+  assert.equal(subscriberPosts[1].body.p_item_slug, 'kyrolll-manager', 'the app itself is the targeted item');
+  assert.equal(subscriberPosts[1].body.p_source, 'manager', 'the interest source names the manager gate');
+  assert.equal(subscriberPosts[1].body.p_category, 'app_and_drops', 'the MANAGER download sits in app_and_drops');
+  assert.equal(subscriberPosts[1].body.p_event_type, 'download', 'the MANAGER download is a download event');
+  assert.equal(subscriberPosts[0].body.p_email, 'fan@example.com', 'the verified address is recorded, lower-cased');
+  assert.equal(subscriberPosts[0].body.p_source, 'app', 'the MANAGER gate is recorded as an app opt-in');
+  assert.equal(subscriberPosts[0].body.p_opted_in, true, 'the explicit opt-in is recorded');
+  assert.equal(subscriberPosts[0].body.p_verified, true, 'the verified state travels with it');
+  assert.equal(subscriberPosts[0].body.p_section, 'STUDIO TOOLS', 'the opt-in names the store section it came from');
+  assert.equal(subscriberPosts[0].body.p_item_id, 'macArm64', 'the released build is the item');
+  assert.match(subscriberPosts[0].body.p_item_title, /MANAGER/, 'the item title names the product');
+  assert.equal(subscriberPosts[0].body.p_metadata.surface, 'app gate', 'the flow records where it happened');
+  assert.equal(subscriberPosts[0].body.p_metadata.build.key, 'macArm64', 'the build context travels with the address');
   assert.equal(formspreePosts.length, 0, 'an app opt-in is never submitted to Formspree any more');
 
   for (const failure of errors) assert.fail(`page error: ${failure}`);
@@ -1150,7 +1159,7 @@ test('kyrolll MELTDOWN lives in TOOLS, locked until the countdown lands', async 
   assert.match(locked.countdown, /^\d\d:\d\d:\d\d:\d\d$/, 'the locked card carries a D:H:M:S countdown');
   assert.equal(locked.countdowns, 1, 'the card carries one countdown, not a duplicate rail clock');
   assert.equal(locked.notifyButtons, 1, 'one clean registration CTA replaces the inline lock clutter');
-  assert.match(locked.ctaLabel, /REGISTER FOR RELEASE/i, 'the locked CTA is the registration action');
+  assert.match(locked.ctaLabel, /RELEASE PASS \(\.ICS\)/i, 'the locked CTA hands over the .ics release pass');
   assert.equal(locked.calendarButtons, 0, 'the calendar action lives inside the registration modal, not inline');
   assert.equal(locked.reminderButtons, 0, 'the duplicate SET REMINDER button is gone');
   assert.equal(locked.artSrc, null, 'no real plugin artwork is loaded before unlock');
@@ -1175,11 +1184,9 @@ test('kyrolll MELTDOWN lives in TOOLS, locked until the countdown lands', async 
     pass: Boolean(document.querySelector('.app-gate__sheet [data-notify-pass]')),
     passFile: document.querySelector('.notify-pass__foot span')?.textContent,
     form: Boolean(document.querySelector('.app-gate__sheet [data-notify-form]')),
-    optional: document.querySelector('.notify-gate__optional')?.textContent.trim(),
     email: Boolean(document.querySelector('.app-gate__sheet #notify-gate-email')),
     optin: Boolean(document.querySelector('.app-gate__sheet #notify-gate-optin')),
-    required: document.querySelector('#notify-gate-email')?.required,
-    sendDisabled: document.querySelector('[data-notify-send]')?.disabled,
+    copy: document.querySelector('.app-gate__sheet .gate-panel__copy')?.textContent,
     calendar: document.querySelector('.app-gate__sheet [data-meltdown-calendar]')?.textContent.trim(),
     glass: getComputedStyle(document.querySelector('.app-gate__sheet')).backdropFilter,
   }));
@@ -1187,13 +1194,12 @@ test('kyrolll MELTDOWN lives in TOOLS, locked until the countdown lands', async 
   assert.equal(dropModal.title, 'RELEASE PASS SAVED', 'the card opens as a saved pass/receipt, not an email gate');
   assert.equal(dropModal.pass, true, 'the card renders the visual release pass');
   assert.equal(dropModal.passFile, 'kyrolll-MT-201-release-pass.ics', 'the pass names its real .ics file');
-  assert.equal(dropModal.form, true, 'the card still offers an optional email log');
-  assert.match(dropModal.optional, /OPTIONAL.*MT-201/i, 'the email log is explicitly optional');
-  assert.equal(dropModal.email, true, 'the optional form has the email field');
-  assert.equal(dropModal.required, false, 'the email field never gates the pass');
-  assert.equal(dropModal.optin, true, 'the optional form has the explicit opt-in');
-  assert.equal(dropModal.sendDisabled, true, 'the optional email button waits for a full optional form');
-  assert.match(dropModal.calendar, /DOWNLOAD PASS \(\.ICS\)/i, 'the card offers the .ics pass again');
+  assert.equal(dropModal.form, false, 'the MT-201 modal has no email form');
+  assert.equal(dropModal.email, false, 'the MT-201 modal has no email field');
+  assert.equal(dropModal.optin, false, 'the MT-201 modal has no marketing opt-in');
+  assert.match(dropModal.copy, /ICS REMINDER IS SAVED.*CALENDAR.*LOCKED.*NO EMAIL REQUIRED/i,
+    'the card explains what happens next without asking for an email');
+  assert.match(dropModal.calendar, /DOWNLOAD RELEASE PASS \(\.ICS\)/i, 'the card offers the .ics pass again');
   assert.match(dropModal.glass, /blur/, 'the card wears the dark-glass sheet as the MANAGER gate');
 
   const [calendarDownload] = await Promise.all([
@@ -3147,7 +3153,7 @@ test('the entry screen lifts on its own when a slow script never lets the page f
   await context.close();
 });
 
-test('the plugin drop notify gate is the only notify gate and logs the unified category', async () => {
+test('the plugin drop notify gate is calendar-only and records anonymous analytics', async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await context.newPage();
   const errors = [];
@@ -3187,36 +3193,49 @@ test('the plugin drop notify gate is the only notify gate and logs the unified c
     badgeNote: document.querySelector('[data-notify-badge-note]')?.textContent,
     title: document.querySelector('#notify-gate-title')?.textContent,
     copy: document.querySelector('.app-gate__sheet .gate-panel__copy')?.textContent,
-    optin: document.querySelector('.app-gate__sheet .gate-optin span')?.textContent,
+    form: Boolean(document.querySelector('.app-gate__sheet [data-notify-form]')),
+    input: Boolean(document.querySelector('.app-gate__sheet #notify-gate-email')),
+    optin: Boolean(document.querySelector('.app-gate__sheet #notify-gate-optin')),
+    calendar: document.querySelector('.app-gate__sheet [data-meltdown-calendar]')?.textContent.trim(),
   }));
   assert.match(dropGate.kicker, /MELTDOWN.*MT-201/i, 'the drop card names the product and drop id');
   assert.match(dropGate.kickerLogo, /assets\/kyrolll-logo\.png/, 'the drop card header wears the real brand logo component');
   assert.equal(dropGate.badge, 'PLUGIN DROP // MT-201', 'the drop badge is the MT-201 plugin drop');
   assert.match(dropGate.badgeNote, /25 DEC 2026/, 'the drop badge shows the release date');
   assert.equal(dropGate.title, 'RELEASE PASS SAVED');
-  assert.match(dropGate.copy, /MELTDOWN \(MT-201\).*25 DEC 2026/i);
-  assert.match(dropGate.copy, /OPTIONAL/i, 'the card marks the email log as optional');
-  assert.match(dropGate.optin, /MT-201 PLUGIN DROP.*NOT GENERAL UPDATES/i, 'the consent copy is drop-specific');
+  assert.match(dropGate.copy, /MELTDOWN \(MT-201\).*ICS REMINDER.*CALENDAR.*LOCKED.*NO EMAIL REQUIRED/i,
+    'the card explains the next step with no email ask');
+  assert.equal(dropGate.form, false, 'the MT-201 modal has no email form');
+  assert.equal(dropGate.input, false, 'the MT-201 modal has no email input');
+  assert.equal(dropGate.optin, false, 'the MT-201 modal has no marketing opt-in');
+  assert.match(dropGate.calendar, /DOWNLOAD RELEASE PASS \(\.ICS\)/i, 'the modal offers the .ics again');
 
-  await page.locator('#notify-gate-email').fill('Drop.Fan@Example.com');
-  await page.locator('#notify-gate-optin').check();
-  await page.locator('[data-notify-send]').click();
-  await page.waitForFunction(() => document.querySelector('[data-notify-close]'));
-  const dropSuccess = await page.locator('.app-gate__sheet .gate-panel__copy').textContent();
-  assert.match(dropSuccess, /MT-201/, 'the confirmation names the drop');
-  assert.equal(posts.length, 2, 'the drop gate logs the subscriber and the interest event');
-  assert.match(posts[0].url, /subscribe_drop_subscriber$/);
-  assert.equal(posts[0].body.p_source, 'plugin');
-  assert.equal(posts[0].body.p_item_id, 'meltdown-mt-201');
-  assert.equal(posts[0].body.p_metadata.category, 'app_and_drops');
-  assert.equal(posts[0].body.p_metadata.dropId, 'MT-201');
-  assert.match(posts[1].url, /record_subscriber_interest$/);
-  assert.equal(posts[1].body.p_interest_type, 'plugin');
-  assert.equal(posts[1].body.p_item_slug, 'meltdown-mt-201');
-  assert.equal(posts[1].body.p_source, 'web');
-  assert.equal(posts[1].body.p_category, 'app_and_drops');
-  assert.equal(posts[1].body.p_event_type, 'drop_interest');
-  await page.locator('[data-notify-close]').click();
+  await page.waitForFunction(() => true);
+  await page.waitForTimeout(120);
+  assert.ok(posts.length >= 3, 'the click records button, .ics and modal events');
+  for (const post of posts) {
+    assert.match(post.url, /track_site_event$/, 'the MT-201 flow posts only anonymous analytics, never a subscriber');
+    assert.equal(post.body.p_email, undefined, 'analytics carries no email field');
+    assert.doesNotMatch(JSON.stringify(post.body), /@/, 'analytics carries no email address');
+  }
+  const events = posts.map((post) => post.body.p_event);
+  assert.ok(events.includes('button_click'), 'the CTA click is counted');
+  assert.ok(events.includes('ics_download'), 'the .ics download is counted');
+  assert.ok(events.includes('modal_open'), 'the modal open is counted');
+  const icsPost = posts.find((post) => post.body.p_event === 'ics_download');
+  assert.equal(icsPost.body.p_category, 'app_and_drops');
+  assert.equal(icsPost.body.p_item_slug, 'meltdown-mt-201');
+  assert.equal(icsPost.body.p_metadata.dropId, 'MT-201');
+
+  const [againDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('.app-gate__sheet [data-meltdown-calendar]').click(),
+  ]);
+  assert.match(againDownload.suggestedFilename(), /^kyrolll-MT-201-release-pass\.ics$/);
+  await page.waitForTimeout(80);
+  assert.equal(posts.filter((post) => post.body.p_event === 'ics_download').length, 2,
+    'each .ics hand-over bumps the ics_download counter');
+  await page.locator('[data-notify-cancel]').click();
 
   // MELTDOWN is the only notify gate inside TOOLS; SOUL carries none.
   await page.goto(`${base}/?view=tools&now=${encodeURIComponent('2026-11-10T12:00:00Z')}`, { waitUntil: 'domcontentloaded' });
@@ -3229,7 +3248,9 @@ test('the plugin drop notify gate is the only notify gate and logs the unified c
   assert.equal(toolsNotify.meltdown, 1, 'MELTDOWN exposes the release notify button inside TOOLS');
   assert.equal(toolsNotify.soul, 0, 'the SOUL card exposes no notify button');
   assert.equal(toolsNotify.copy, false, 'the SOUL update prompt is gone');
-  assert.equal(posts.length, 2, 'the tools view writes nothing more');
+  const beforeReload = posts.length;
+  await page.waitForTimeout(80);
+  assert.equal(posts.length, beforeReload, 'the tools view writes nothing more');
 
   for (const failure of errors) assert.fail(`page error: ${failure}`);
   await context.close();

@@ -696,13 +696,105 @@ test("the storefront records distinct interests for beats, plugin drops and app 
   assert.match(studio, /openNotifyGate\(dropNotifyMeta\(\)\)/, "the drop button opens the drop notify gate");
   assert.doesNotMatch(studio, /data-studio-notify/, "the SOUL strip no longer opens a notify gate");
   assert.match(studio, /"PLUGIN DROP \/\/ " \+ info\.id/, "the drop gate shows its MT-201 badge");
-  assert.match(studio, /RELEASE ALERTS ONLY, NOT GENERAL UPDATES/, "the drop opt-in is specific to MT-201");
-  assert.match(studio, /interestType: "plugin",\s*itemSlug: info\.slug,\s*itemName: info\.name,\s*interestSource: "web",\s*interestCategory: "app_and_drops",\s*interestEventType: "drop_interest"/);
+  assert.doesNotMatch(studio, /EMAIL ME TOO|notify-gate-email|notify-gate-optin|data-notify-send/,
+    "the MT-201 modal no longer collects a marketing email");
+  const notifyGateSource = studio.slice(studio.indexOf("function openNotifyGate"), studio.indexOf("function managerGateMeta"));
+  assert.doesNotMatch(notifyGateSource, /KYROlll_SUBSCRIBERS/, "the MT-201 modal writes no subscriber row");
+  assert.match(notifyGateSource, /handOverDropCalendar/, "the MT-201 modal immediately hands over the .ics");
+  assert.match(notifyGateSource, /trackEvent\("modal_open"/, "the MT-201 modal logs an anonymous open event");
+  assert.match(studio, /trackEvent\("ics_download"/, "the drop .ics hand-over logs an anonymous download event");
+  assert.match(studio, /trackEvent\("plugin_action"/, "MELTDOWN build actions are counted");
+  assert.match(studio, /trackEvent\("button_click"/, "studio button clicks are counted");
   assert.match(studio, /type: "app_download",\s*slug: "kyrolll-manager",\s*name: "kyrolll MANAGER",\s*source: "manager",\s*category: "app_and_drops",\s*eventType: "download"/);
   assert.match(studio, /interest: context\.interest/, "the app gate sends its interest with the subscriber save");
-  assert.match(html, /data-meltdown-builds-toggle[^>]*data-meltdown-notify[^>]*>[\s\S]*REGISTER FOR RELEASE/, "MELTDOWN carries one clean registration CTA");
-  assert.doesNotMatch(html, /data-meltdown-calendar/, "the calendar action lives inside the registration modal, not inline");
-  assert.match(studio, /data-meltdown-calendar/, "the registration modal carries the calendar action");
+  assert.match(html, /data-meltdown-builds-toggle[^>]*data-meltdown-notify[^>]*>[\s\S]*RELEASE PASS \(\.ICS\)/, "MELTDOWN carries one clean calendar CTA");
+  assert.doesNotMatch(html, /EMAIL ME TOO|notify-gate-email/, "the tools markup asks for no marketing email");
+  assert.doesNotMatch(html, /data-meltdown-calendar/, "the calendar action lives inside the pass modal, not inline");
+  assert.match(studio, /data-meltdown-calendar/, "the pass modal carries the calendar action");
   assert.doesNotMatch(html, /data-meltdown-reminder|SET REMINDER/, "the duplicate reminder button is gone");
   assert.doesNotMatch(html, /data-studio-notify/, "the SOUL strip notify button is gone");
+});
+
+/* ------------------------------------------- site event analytics (no email) */
+
+function eventsContext(config, fetchImpl) {
+  const calls = [];
+  const window = {
+    KYROlll_SUPABASE: config,
+    fetch: fetchImpl || ((url, options) => {
+      calls.push({ url: String(url), options });
+      return Promise.resolve(jsonResponse(null));
+    }),
+  };
+  vm.runInContext(read("./site-events.js"), vm.createContext({ window }));
+  return { api: window.KYROlll_EVENTS, calls };
+}
+
+test("the analytics migration adds anonymous site_events and event_counters with no email", () => {
+  const sql = read("./supabase/migrations/20261222000000_site_events_and_counters.sql");
+  assert.match(sql, /create table if not exists public\.site_events/);
+  assert.match(sql, /create table if not exists public\.event_counters/);
+  assert.match(sql, /create primary key|primary key \(event, surface, category, item_slug\)/);
+  assert.match(sql, /create or replace function public\.track_site_event/);
+  assert.match(sql, /grant execute on function[\s\S]*to anon, authenticated, service_role/);
+  assert.match(sql, /enable row level security/);
+  assert.match(sql, /revoke all on table public\.site_events from public, anon, authenticated/);
+  assert.match(sql, /grant select on table public\.site_events to service_role/);
+  for (const event of ["button_click", "ics_download", "modal_open", "beat_action", "plugin_action"]) {
+    assert.ok(sql.includes(`'${event}'`), `the schema allows ${event}`);
+  }
+  const eventsTable = sql.slice(sql.indexOf("create table if not exists public.site_events"), sql.indexOf("create table if not exists public.event_counters"));
+  const countersTable = sql.slice(sql.indexOf("create table if not exists public.event_counters"), sql.indexOf("alter table public.site_events enable"));
+  for (const table of [eventsTable, countersTable]) {
+    assert.doesNotMatch(table, /\bemail\s+(text|varchar)/i, "no analytics table stores an email column");
+    assert.doesNotMatch(table, /\b(address|phone)\s+(text|varchar)/i, "no analytics table stores contact details");
+  }
+  assert.match(sql, /key !~\* '\(e-\?mail\|address\|phone\|contact\)'/i, "the RPC drops email-like metadata keys");
+});
+
+test("the site-events helper counts interactions and never carries an email", async () => {
+  const { api, calls } = eventsContext({ url: "https://store.supabase.co", anonKey: "sb_pub" });
+  const result = await api.track("ics_download", {
+    surface: "beat focus",
+    category: "beats",
+    itemSlug: "THE-FLOW",
+    itemName: "FUTURE TYPE BEAT - THE FLOW",
+    metadata: { file: "kyrolll-the-flow-reminder.ics", email: "fan@example.com", contact: "x", note: "me@example.com", kind: "beat" },
+  });
+  assert.deepEqual(plain(result), { ok: true });
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /\/rest\/v1\/rpc\/track_site_event$/);
+  const body = JSON.parse(calls[0].options.body);
+  assert.equal(body.p_event, "ics_download");
+  assert.equal(body.p_surface, "beat focus");
+  assert.equal(body.p_category, "beats");
+  assert.equal(body.p_item_slug, "the-flow");
+  assert.equal(body.p_email, undefined, "the payload has no email field");
+  assert.equal(body.p_metadata.file, "kyrolll-the-flow-reminder.ics");
+  assert.equal(body.p_metadata.kind, "beat");
+  assert.equal(body.p_metadata.email, undefined, "an email key is dropped");
+  assert.equal(body.p_metadata.contact, undefined, "a contact key is dropped");
+  assert.equal(body.p_metadata.note, undefined, "an email-shaped value is dropped");
+  assert.doesNotMatch(JSON.stringify(body), /@/, "no address leaves the browser through analytics");
+
+  const unknown = await api.track("subscribe_email", { surface: "x" });
+  assert.equal(plain(unknown).skipped, true, "unknown events are never sent");
+  assert.equal(calls.length, 1);
+});
+
+test("the site-events helper skips when Supabase is off and never rejects", async () => {
+  const { api, calls } = eventsContext({ url: "", anonKey: "" });
+  const off = await api.track("button_click", { surface: "tools" });
+  assert.equal(plain(off).skipped, true);
+  assert.equal(calls.length, 0);
+  const failing = eventsContext({ url: "https://store.supabase.co", anonKey: "k" }, () => Promise.reject(new Error("offline")));
+  const failed = await failing.api.track("modal_open", { surface: "tools" });
+  assert.equal(plain(failed).ok, false);
+  assert.match(plain(failed).error, /offline/);
+  for (const file of ["index.html", "download.html", "support.html"]) {
+    assert.match(read(`./${file}`), /site-events\.js\?v=\d+/, `${file} loads the analytics helper`);
+  }
+  for (const file of ["studio.js", "script.js", "storefront.js"]) {
+    assert.match(read(`./${file}`), /KYROlll_EVENTS/, `${file} wires the analytics helper`);
+  }
 });
