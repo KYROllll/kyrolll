@@ -1,4 +1,4 @@
-/* kyrolll — entry screen ("WORLD IS JUST FOR YOU").
+/* kyrolll — entry screen ("BUILT FOR YOUR WORLD").
  *
  * The archive's cold-load veil is markup + CSS: the flower emblem, the official
  * wordmark graphic and the club line sit on a pitch-black field for the first

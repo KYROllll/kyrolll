@@ -432,7 +432,7 @@
         fileLabel: "ZIP · 8 MB",
         file: "kyrolll-MELTDOWN-1.0.0-macOS-AU.zip",
         url: "assets/releases/meltdown/kyrolll-MELTDOWN-1.0.0-macOS-AU.zip",
-        size: 8021307
+        size: 7916650
       },
       {
         key: "meltdown-mac-vst3",
@@ -443,7 +443,7 @@
         fileLabel: "ZIP · 8 MB",
         file: "kyrolll-MELTDOWN-1.0.0-macOS-VST3.zip",
         url: "assets/releases/meltdown/kyrolll-MELTDOWN-1.0.0-macOS-VST3.zip",
-        size: 8237390
+        size: 8108285
       }
     ]
   };

@@ -180,7 +180,7 @@ export function buildAnnouncement(input) {
     "",
     `${label}: ${url}`,
     "",
-    "kyrolll — WORLD IS JUST FOR YOU",
+    "kyrolll — BUILT FOR YOUR WORLD",
     footerNote
   ].join("\n");
 

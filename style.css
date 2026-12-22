@@ -4107,7 +4107,7 @@ html.preloader-armed { overflow-y: hidden; }
   .preloader { transition-duration: .01s; }
 }
 
-/* ---------- Entry screen: WORLD IS JUST FOR YOU ----------------------------- */
+/* ---------- Entry screen: BUILT FOR YOUR WORLD ----------------------------- */
 /* The archive's cold-load veil: the flower emblem, the official wordmark
    graphic and the club line on a pitch-black field — nothing else. It is a
    cover, not a dialog — `pointer-events: none` for its whole life, so it never

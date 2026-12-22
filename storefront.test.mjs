@@ -3058,7 +3058,7 @@ test('the entry screen greets the club, then lifts and leaves the store free', a
   assert(first.wordmarkWidth >= 150, 'the wordmark reads at display size');
   assert.equal(first.note, false, 'the helper note under the wordmark is gone');
   assert.equal(first.rule, false, 'no extra divider crowds the veil');
-  assert.equal(first.tagline, 'WORLD IS JUST FOR YOU', 'the club line is printed');
+  assert.equal(first.tagline, 'BUILT FOR YOUR WORLD', 'the club line is printed');
   assert(first.fade >= 1.2, 'the veil dissolves slowly and elegantly, not with a blink');
   assert.equal(first.position, 'fixed', 'the veil covers the viewport');
   assert.equal(first.width, 1440, 'the veil spans the viewport');
