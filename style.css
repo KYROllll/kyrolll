@@ -6163,6 +6163,7 @@ html { --yx-header-h: 64px; }
 .studio-card__title {
   display: flex;
   align-items: center;
+  gap: .34em;
   margin: 12px 0;
   color: #fff;
   font-family: var(--font-mono);
@@ -6236,9 +6237,10 @@ html { --yx-header-h: 64px; }
   margin-top: 12px;
   color: #5a5a5a;
   font-size: 7px;
-  line-height: 1.9;
+  line-height: 2.1;
   letter-spacing: .12em;
 }
+.studio-card__note + .studio-features { margin-top: 28px; }
 .studio-card__glare {
   position: absolute;
   inset: 0;
@@ -6381,20 +6383,20 @@ html { --yx-header-h: 64px; }
 .studio-builds__rows {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-top: 14px;
+  gap: 8px;
+  margin-top: 16px;
 }
-.studio-builds .studio-dl { padding: 10px 11px; }
+.studio-builds .studio-dl { padding: 12px 13px; }
 .studio-builds__foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  margin-top: 12px;
-  padding-top: 11px;
+  gap: 16px;
+  margin-top: 14px;
+  padding-top: 13px;
   border-top: 1px solid #1d1d1d;
 }
-.studio-builds__foot .studio-card__note { margin: 0; font-size: 7px; line-height: 1.75; }
+.studio-builds__foot .studio-card__note { margin: 0; font-size: 7px; line-height: 2.05; }
 .studio-builds__close {
   flex: none;
   padding: 9px 12px;
@@ -6486,7 +6488,7 @@ html { --yx-header-h: 64px; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 13px;
   color: #8a8a8a;
 }
 .meltdown-lock__icon { width: 18px; height: auto; color: #fff; }
@@ -6508,15 +6510,17 @@ html { --yx-header-h: 64px; }
   font-family: var(--font-mono);
   font-size: clamp(18px, 2.4vw, 28px);
   font-weight: 700;
+  line-height: 1.15;
   letter-spacing: .08em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .meltdown-lock__note {
   max-width: 30ch;
+  margin-top: 3px;
   color: #6a6a6a;
   font-size: 7px;
-  line-height: 1.9;
+  line-height: 2.35;
   letter-spacing: .12em;
 }
 .studio-cta:disabled,
@@ -6583,26 +6587,30 @@ html { --yx-header-h: 64px; }
 .studio-dl__os {
   display: block;
   font-size: 10px;
+  line-height: 1.35;
   letter-spacing: .18em;
 }
 .studio-dl__arch {
   display: block;
-  margin-top: 4px;
+  margin-top: 6px;
   color: #777;
   font-size: 7px;
+  line-height: 1.5;
   letter-spacing: .14em;
 }
 .studio-dl__file {
   color: #777;
   font-size: 7px;
+  line-height: 1.5;
   letter-spacing: .14em;
   text-align: right;
   white-space: nowrap;
 }
 .studio-dl__size {
   display: block;
-  margin-top: 4px;
+  margin-top: 6px;
   color: #bdbdbd;
+  line-height: 1.5;
 }
 .studio-unblock {
   display: grid;
