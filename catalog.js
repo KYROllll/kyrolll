@@ -1200,6 +1200,126 @@
       (creators.length ? (config.join || " X ") + creators.join(config.join || " X ") : "");
   }
 
+  /* ------------------------------------------- calendar reminders (.ics)
+     One generator for every dated item: beats and the MT-201 plug-in drop.
+     It is pure string building (no DOM), uses the same release clock and
+     timezone helpers as the storefront lock, and never includes download
+     paths, artwork, formats or any asset URL — only the public store page. */
+  function icsStamp(ms) {
+    return new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+  }
+  function icsText(value) {
+    return String(value == null ? "" : value)
+      .replace(/\\/g, "\\\\")
+      .replace(/\r?\n/g, "\\n")
+      .replace(/;/g, "\\;")
+      .replace(/,/g, "\\,");
+  }
+  function icsFold(line) {
+    const text = String(line == null ? "" : line);
+    if (text.length <= 74) return text;
+    const parts = [];
+    let rest = text;
+    while (rest.length > 74) {
+      parts.push(rest.slice(0, 74));
+      rest = " " + rest.slice(74);
+    }
+    if (rest) parts.push(rest);
+    return parts.join("\r\n");
+  }
+  function cleanCalendarTitle(value) {
+    return String(value == null ? "" : value)
+      .replace(/^\s*(?:\[[^\]]*\]\s*)+/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toUpperCase();
+  }
+  function calendarWhenLabel(item, timeZone) {
+    const raw = String(item && item.releaseAt || "").trim();
+    const at = releaseAtMs(item);
+    if (at == null) return "";
+    try {
+      const parts = {};
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+      }).formatToParts(new Date(at)).forEach((part) => {
+        if (part.type !== "literal") parts[part.type] = part.value;
+      });
+      if (parts.year && parts.month && parts.day) {
+        return parts.year + "-" + parts.month + "-" + parts.day + " " +
+          (parts.hour || "00") + ":" + (parts.minute || "00") + " " + timeZone;
+      }
+    } catch (error) { /* fall back to the raw release string */ }
+    return raw ? raw + " " + timeZone : timeZone;
+  }
+  function calendarFor(item, options) {
+    if (!item || typeof item !== "object") return null;
+    const opts = options || {};
+    const drop = window.KYROlll_PLUGIN_DROP && item === window.KYROlll_PLUGIN_DROP;
+    const isDrop = opts.kind === "drop" || drop || !!item.bundleId || !!item.model;
+    const start = opts.startMs != null ? Number(opts.startMs) : releaseAtMs(item);
+    if (!Number.isFinite(start)) return null;
+    const timeZone = opts.timezone || releaseTimezoneFor(item);
+    const id = String(isDrop ? (item.id || item.model || "MT-201") : (item.id || item.slug || "beat")).trim();
+    const slug = String(item.slug || item.id || id).trim().toLowerCase();
+    const end = start + (Number(opts.durationMinutes) > 0 ? Number(opts.durationMinutes) : 30) * 60 * 1000;
+    const url = isDrop
+      ? "https://www.kyrolll.store/?view=tools"
+      : "https://www.kyrolll.store/?focus=" + encodeURIComponent(String(item.slug || item.id || id));
+    let title;
+    if (isDrop) {
+      const rawName = cleanCalendarTitle(item.shortName || item.name || "MELTDOWN").replace(/^KYROLLL\s+/, "");
+      title = rawName + " (" + id + ") — RELEASE REMINDER";
+    } else {
+      title = cleanCalendarTitle(item.title || item.slug || item.id || "BEAT") + " — RELEASE REMINDER";
+    }
+    const when = calendarWhenLabel(item, timeZone);
+    const filesafe = isDrop ? id : slug;
+    const filename = isDrop
+      ? "kyrolll-" + filesafe + "-release-pass.ics"
+      : "kyrolll-" + filesafe + "-reminder.ics";
+    const description = "RELEASE REMINDER // " + id + (when ? " // " + when : "") +
+      " // OPEN THE STORE: " + url;
+    const lines = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//kyrolll//STORE REMINDERS//EN",
+      "CALSCALE:GREGORIAN",
+      "METHOD:PUBLISH",
+      "X-WR-TIMEZONE:" + timeZone,
+      "BEGIN:VEVENT",
+      "UID:" + slug + "-" + id.toLowerCase() + ".reminder@kyrolll.store",
+      "DTSTAMP:" + icsStamp(Date.now()),
+      "DTSTART:" + icsStamp(start),
+      "DTEND:" + icsStamp(end),
+      "SUMMARY:" + icsText(title),
+      "DESCRIPTION:" + icsText(description),
+      "LOCATION:" + icsText(url),
+      "URL:" + url,
+      "STATUS:CONFIRMED",
+      "TRANSP:OPAQUE",
+      "END:VEVENT",
+      "END:VCALENDAR",
+      ""
+    ];
+    const text = lines.map((line) => icsFold(line)).join("\r\n");
+    return {
+      kind: isDrop ? "drop" : "beat",
+      id: id,
+      slug: slug,
+      title: title,
+      summary: title,
+      url: url,
+      timezone: timeZone,
+      startsAt: start,
+      endsAt: end,
+      filename: filename,
+      mime: "text/calendar;charset=utf-8",
+      text: text
+    };
+  }
+
   window.KYROlll_HELPERS = {
     escapeHTML(value) {
       return String(value == null ? "" : value).replace(/[&<>"']/g, (char) => ({
@@ -1287,6 +1407,8 @@
     msUntilRelease: msUntilRelease,
     formatCountdown: formatCountdown,
     releaseLabel: releaseLabel,
+    // Shared .ics reminder generator for beats and plugin drops (no DOM).
+    calendarFor: calendarFor,
     // The exclusive-rights register: `isExclusiveLocked` answers whether the
     // beat has been claimed, `isExclusiveOwned` answers whether this browser is
     // the buyer, and `exclusiveClaim` returns the recorded claim. `lockExclusive`

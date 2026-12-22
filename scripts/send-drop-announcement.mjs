@@ -1,54 +1,28 @@
 #!/usr/bin/env node
-/* Send one drop announcement to every opted-in subscriber.
+/* RETIRED marketing broadcast module.
 
-   Reads `drop_subscribers` from Supabase (service role key, opted_in = true),
-   de-duplicates the addresses, and sends the same announcement through Resend
-   in batches. It is a dry run unless `--yes` is passed, so a copy-paste cannot
-   mail the list by accident.
+   The store's active email flow is verification / auth codes (OTP) only.
+   Marketing broadcasts and subscriber sync are disabled. This module is kept
+   only because `drop-subscribers.test.mjs` imports its pure helpers
+   (dedupeEmails, buildAnnouncement, parseArgs, runAnnouncement, ...) as an
+   offline contract test. Its CLI refuses to send.
 
    Usage:
-     SUPABASE_URL=https://<ref>.supabase.co \
-     SUPABASE_SERVICE_ROLE_KEY=... \
-     RESEND_API_KEY=... \
-     RESEND_FROM="kyrolll <drops@kyrolll.store>" \
-     node scripts/send-drop-announcement.mjs \
-       --type beat \
-       --category beats \
-       --subject "NEW DROP — FLESH" \
-       --summary "A new free exclusive just landed in the archive." \
-       --url "https://www.kyrolll.store/?focus=flesh"
-
-   Flags:
-     --type beat|plugin     Which catalog the drop belongs to (default: beat)
-     --category NAME        Activity category: all|beats|app_and_drops|support
-     --interest-type KIND   Only subscribers with this interest event:
-                            beat|plugin|app_download|update
-     --item-slug SLUG       Only subscribers interested in this exact item
-                            (e.g. meltdown-mt-201, kyrolll-soul, a beat slug)
-     --test-email ADDRESS   Send/preview only to this address; never reads the
-                            subscriber list. Still a dry run without --yes.
-     --verified-only        Only verified addresses
-     --subject "..."        Email subject line
-     --summary "..."        One or two short sentences
-     --url "https://..."    Where the email points
-     --batch-size N         Emails per Resend request (default 100, max 100)
-     --limit N              Stop after N recipients (a test run)
-     --from "..."           Override RESEND_FROM
-     --dry-run              Force a dry run (default when --yes is absent)
-     --yes                  Really send
-
-   The HTML body is rendered from scripts/email-template.html: the dark-glass
-   editorial card with the lowercase kyrolll wordmark and flower emblem.
-
-   Exit code is 0 only when every batch was accepted; a refused batch is
-   reported and the run exits 1.
+     node scripts/send-drop-announcement.mjs   # prints retired notice, exits 1
 */
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 export const RESEND_BATCH_MAX = 100;
 export const SUPABASE_PAGE_SIZE = 1000;
+export const DEFAULT_FROM = "kyrolll <kyrolll@kyrolll.store>";
 export const SOURCES = ["beat", "plugin"];
+export const SOURCE_FILTERS = ["plugin", "app", "beats", "meltdown-mt-201"];
+export const SOURCE_ITEM_ALIASES = { meltdown: "meltdown-mt-201", "meltdown-mt201": "meltdown-mt-201" };
+export const MELTDOWN_UNLOCK_AT = "2026-12-25T00:00:00+02:00";
+export const DROP_UNLOCKS = { "meltdown-mt-201": MELTDOWN_UNLOCK_AT };
+export const SOURCE_COLUMN = { plugin: "plugin", app: "app", beats: "beat" };
+export const SOURCE_INTEREST_TYPE = { plugin: "plugin", app: "app_download", beats: "beat" };
 export const INTEREST_TYPES = ["beat", "plugin", "app_download", "update"];
 export const CATEGORIES = ["beats", "app_and_drops", "support"];
 export const ACTIVITY_EVENT_TYPES = ["signup", "download", "drop_interest", "ticket"];
@@ -72,6 +46,41 @@ const LEGACY_CATEGORY = {
 
 export function normalizeEmail(value) {
   return String(value == null ? "" : value).trim().toLowerCase();
+}
+
+export function normalizeSourceFilter(value) {
+  let raw = String(value == null ? "" : value).trim().toLowerCase();
+  if (!raw) return "";
+  raw = SOURCE_ITEM_ALIASES[raw] || raw;
+  if (SOURCE_FILTERS.indexOf(raw) === -1) {
+    throw new Error(`source must be one of: ${SOURCE_FILTERS.join(", ")}`);
+  }
+  return raw;
+}
+
+/* A source filter that is an item slug targets the interest log instead of
+   the subscriber row's `source` column. */
+export function sourceItemSlug(source) {
+  const wanted = normalizeSourceFilter(source);
+  return SOURCE_COLUMN[wanted] ? "" : wanted;
+}
+
+export function matchesSourceFilter(row, source) {
+  const wanted = normalizeSourceFilter(source);
+  if (!wanted) return true;
+  const actual = String(row && row.source || "").trim().toLowerCase();
+  if (!SOURCE_COLUMN[wanted]) return true;
+  if (wanted === "beats") return actual === "beat" || actual === "beats";
+  return actual === wanted;
+}
+
+export function normalizeSchedule(value) {
+  const raw = String(value == null ? "" : value).trim();
+  if (!raw) return "";
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(raw) || !Number.isFinite(Date.parse(raw))) {
+    throw new Error("--schedule must be an ISO-8601 timestamp with a timezone");
+  }
+  return raw;
 }
 
 export function normalizeCategory(value) {
@@ -201,6 +210,7 @@ export function parseArgs(argv) {
   const args = {
     type: "beat", subject: "", summary: "", url: "", from: "",
     category: "all", interestType: "", itemSlug: "", testEmail: "",
+    source: "", schedule: "",
     verifiedOnly: false, batchSize: RESEND_BATCH_MAX, limit: 0,
     yes: false, dryRun: false
   };
@@ -219,6 +229,8 @@ export function parseArgs(argv) {
       case "--summary": args.summary = next(); break;
       case "--url": args.url = next(); break;
       case "--from": args.from = next(); break;
+      case "--source": args.source = normalizeSourceFilter(next()); break;
+      case "--schedule": args.schedule = normalizeSchedule(next()); break;
       case "--category": {
         const category = normalizeCategory(next());
         if (category !== "all" && CATEGORIES.indexOf(category) === -1) {
@@ -227,6 +239,7 @@ export function parseArgs(argv) {
         args.category = category;
         break;
       }
+      case "--to":
       case "--test-email": {
         const address = normalizeEmail(next());
         if (!EMAIL_RE.test(address)) throw new Error("test email must be a valid address");
@@ -270,6 +283,8 @@ export function subscribersUrl(baseUrl, offset, pageSize, options) {
     offset: String(offset)
   });
   if (opts.verifiedOnly) params.set("verified", "eq.true");
+  const source = normalizeSourceFilter(opts.source);
+  if (source && SOURCE_COLUMN[source]) params.set("source", `eq.${SOURCE_COLUMN[source]}`);
   return `${base}/rest/v1/drop_subscribers?${params.toString()}`;
 }
 
@@ -288,6 +303,8 @@ export function interestsUrl(baseUrl, offset, pageSize, options) {
   });
   if (opts.interestType) params.set("interest_type", `eq.${String(opts.interestType).trim().toLowerCase()}`);
   if (opts.itemSlug) params.set("item_slug", `eq.${String(opts.itemSlug).trim().toLowerCase()}`);
+  const sourceType = SOURCE_INTEREST_TYPE[normalizeSourceFilter(opts.source)];
+  if (!opts.interestType && opts.itemSlug && sourceType) params.set("interest_type", `eq.${sourceType}`);
   const category = normalizeCategory(opts.category);
   if (category && category !== "all") params.set("category", `eq.${category}`);
   return `${base}/rest/v1/subscriber_interests?${params.toString()}`;
@@ -311,14 +328,16 @@ export function matchesInterestRow(row, options) {
 export async function fetchInterestEmails(options) {
   const opts = options || {};
   const interestType = String(opts.interestType || "").trim().toLowerCase();
-  const itemSlug = String(opts.itemSlug || "").trim().toLowerCase();
+  const itemSlug = String(opts.itemSlug || "").trim().toLowerCase() || sourceItemSlug(opts.source);
   const category = normalizeCategory(opts.category);
+  const source = normalizeSourceFilter(opts.source);
   if (!interestType && !itemSlug) return null;
+  const effectiveInterestType = interestType || (itemSlug ? SOURCE_INTEREST_TYPE[source] || "" : "");
   const fetchImpl = opts.fetchImpl || fetch;
   const pageSize = Math.max(1, Math.min(SUPABASE_PAGE_SIZE, Number(opts.pageSize) || SUPABASE_PAGE_SIZE));
   const emails = new Set();
   for (let offset = 0; ; offset += pageSize) {
-    const res = await fetchImpl(interestsUrl(opts.supabaseUrl, offset, pageSize, { interestType, itemSlug, category }), {
+    const res = await fetchImpl(interestsUrl(opts.supabaseUrl, offset, pageSize, { interestType: effectiveInterestType, itemSlug, category, source }), {
       headers: {
         apikey: String(opts.serviceKey || ""),
         Authorization: `Bearer ${String(opts.serviceKey || "")}`,
@@ -332,7 +351,7 @@ export async function fetchInterestEmails(options) {
     const page = await res.json();
     if (!Array.isArray(page) || page.length === 0) break;
     for (const row of page) {
-      if (matchesInterestRow(row, { interestType, itemSlug, category })) emails.add(normalizeEmail(row.email));
+      if (matchesInterestRow(row, { interestType: effectiveInterestType, itemSlug, category })) emails.add(normalizeEmail(row.email));
     }
     if (page.length < pageSize) break;
   }
@@ -370,19 +389,22 @@ export async function fetchSubscribers(options) {
     if (!row || typeof row !== "object") return false;
     if (row.opted_in === false || row.unsubscribed === true) return false;
     if (targetEmails && !targetEmails.has(normalizeEmail(row.email))) return false;
+    if (!matchesSourceFilter(row, opts.source)) return false;
     return matchesCategory(row, opts.category || "all");
   });
   return filtered.slice(0, limit);
 }
 
-export function recipientMessage(email, announcement, from) {
-  return {
+export function recipientMessage(email, announcement, from, schedule) {
+  const message = {
     from,
     to: [email],
     subject: announcement.subject,
     html: announcement.html,
     text: announcement.text
   };
+  if (schedule) message.scheduled_at = schedule;
+  return message;
 }
 
 /* Send in batches of `batchSize` through Resend's batch endpoint. A refused
@@ -395,13 +417,14 @@ export async function sendAnnouncement(options) {
   if (!opts.apiKey) throw new Error("RESEND_API_KEY is required");
   const batchSize = Math.max(1, Math.min(RESEND_BATCH_MAX, Number(opts.batchSize) || RESEND_BATCH_MAX));
   const emails = opts.emails || [];
+  const schedule = normalizeSchedule(opts.schedule || opts.scheduledAt);
   const batches = chunk(emails, batchSize);
   const failures = [];
   let sent = 0;
 
   for (let index = 0; index < batches.length; index += 1) {
     const batch = batches[index];
-    const body = batch.map((email) => recipientMessage(email, opts.announcement, from));
+    const body = batch.map((email) => recipientMessage(email, opts.announcement, from, schedule));
     let res;
     try {
       res = await fetchImpl(RESEND_BATCH_URL, {
@@ -437,10 +460,26 @@ export async function runAnnouncement(options) {
   const log = opts.log || (() => {});
   const announcement = opts.announcement || buildAnnouncement(opts);
   const interestType = String(opts.interestType || "").trim().toLowerCase();
-  const itemSlug = String(opts.itemSlug || "").trim().toLowerCase();
+  const source = normalizeSourceFilter(opts.source);
+  const itemSlug = String(opts.itemSlug || "").trim().toLowerCase() || sourceItemSlug(source);
   const category = normalizeCategory(opts.category);
+  const schedule = normalizeSchedule(opts.schedule || opts.scheduledAt);
   const testEmail = normalizeEmail(opts.testEmail);
   if (testEmail && !EMAIL_RE.test(testEmail)) throw new Error("test email must be a valid address");
+  const unlockAt = DROP_UNLOCKS[itemSlug];
+  if (unlockAt) {
+    const unlockMs = Date.parse(unlockAt);
+    if (schedule && Date.parse(schedule) < unlockMs) {
+      throw new Error(`refusing to schedule ${itemSlug} before unlock (${unlockAt})`);
+    }
+    if (!opts.dryRun) {
+      const nowMs = opts.now != null ? Date.parse(opts.now) : Date.now();
+      const sendMs = schedule ? Date.parse(schedule) : nowMs;
+      if (sendMs < unlockMs) {
+        throw new Error(`refusing to send ${itemSlug} before unlock (${unlockAt}) — pass --schedule ${unlockAt}`);
+      }
+    }
+  }
 
   let emails;
   let targetEmails = null;
@@ -456,6 +495,7 @@ export async function runAnnouncement(options) {
       interestType,
       itemSlug,
       category,
+      source,
       fetchImpl
     });
     rows = await fetchSubscribers({
@@ -464,6 +504,7 @@ export async function runAnnouncement(options) {
       pageSize: opts.pageSize,
       limit: opts.limit,
       category,
+      source,
       verifiedOnly: opts.verifiedOnly,
       targetEmails,
       fetchImpl
@@ -476,6 +517,9 @@ export async function runAnnouncement(options) {
     type: announcement.type,
     category: announcement.category || (category === "all" ? undefined : category),
     url: announcement.url,
+    source: source || undefined,
+    item: itemSlug || undefined,
+    schedule: schedule || undefined,
     testEmail: testEmail || undefined,
     recipients: emails.length,
     batches: chunk(emails, batchSize).length,
@@ -486,8 +530,12 @@ export async function runAnnouncement(options) {
   log(`type: ${plan.type}`);
   log(`category: ${category}`);
   log(`url: ${plan.url}`);
+  if (source) log(`source: ${source}`);
+  if (itemSlug) log(`item: ${itemSlug}`);
+  if (schedule) log(`schedule: ${schedule}`);
   if (interestType || itemSlug || (category && category !== "all")) {
-    log(`target: interest_type=${interestType || "*"} item_slug=${itemSlug || "*"} category=${category || "all"}`);
+    const shownType = interestType || (itemSlug ? SOURCE_INTEREST_TYPE[source] || "" : "");
+    log(`target: interest_type=${shownType || "*"} item_slug=${itemSlug || "*"} category=${category || "all"}`);
   }
   if (testEmail) log(`test email: ${maskEmail(testEmail)} (only this address; audience list not read)`);
   if (targetEmails) log(`interest matches: ${targetEmails.size} address(es) before consent/unsubscribe filter`);
@@ -496,6 +544,7 @@ export async function runAnnouncement(options) {
   emails.slice(0, 3).forEach((email) => log(`  sample: ${maskEmail(email)}`));
 
   if (opts.dryRun) {
+    emails.forEach((email) => log(`  email: ${email}`));
     log("dry run — nothing was sent (pass --yes to send)");
     return { ...plan, dryRun: true, sent: 0, failures: [] };
   }
@@ -505,7 +554,7 @@ export async function runAnnouncement(options) {
   }
 
   const result = await sendAnnouncement({
-    emails, announcement, apiKey: opts.apiKey, from: opts.from, batchSize, fetchImpl,
+    emails, announcement, apiKey: opts.apiKey, from: opts.from, batchSize, fetchImpl, schedule,
     onBatch: ({ batch, total, count }) => log(`  batch ${batch}/${total} accepted (${count})`)
   });
 
@@ -520,41 +569,8 @@ export async function runAnnouncement(options) {
 }
 
 async function main() {
-  const args = parseArgs(process.argv.slice(2));
-  if (args.help) {
-    console.log("See the header of scripts/send-drop-announcement.mjs for usage.");
-    return 0;
-  }
-  const env = process.env;
-  const dryRun = args.dryRun || !args.yes;
-  const from = args.from || env.RESEND_FROM || "";
-
-  let result;
-  try {
-    result = await runAnnouncement({
-      type: args.type,
-      category: args.category,
-      interestType: args.interestType,
-      itemSlug: args.itemSlug,
-      testEmail: args.testEmail,
-      verifiedOnly: args.verifiedOnly,
-      subject: args.subject,
-      summary: args.summary,
-      url: args.url,
-      supabaseUrl: env.SUPABASE_URL,
-      serviceKey: env.SUPABASE_SERVICE_ROLE_KEY,
-      apiKey: env.RESEND_API_KEY,
-      from,
-      batchSize: args.batchSize,
-      limit: args.limit,
-      dryRun,
-      log: (line) => console.log(line)
-    });
-  } catch (error) {
-    console.error(`announcement failed: ${(error && error.message) || error}`);
-    return 1;
-  }
-  return result.failures.length ? 1 : 0;
+  console.error("Marketing broadcasts are disabled. Email is used only for verification/auth codes (OTP).");
+  return 1;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

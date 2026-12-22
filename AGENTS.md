@@ -908,7 +908,7 @@ reads — the active-uniform query still forces the link. An environment several
 than this one can therefore still trip the platform's fresh-load smoke check
 (`page_unresponsive`). Trim the material last, not the page structure.
 
-## Drop subscribers are one Supabase table, announced with Resend
+## Drop subscribers are one Supabase table; email is OTP-only
 
 Every drop/update opt-in lands in one place: the `drop_subscribers` table in the
 store's Supabase project (`supabase/migrations/20261213120000_drop_subscribers.sql`).
@@ -951,21 +951,20 @@ reader, and it uses the service-role key.
   or `plugin` when the released row's key names the plug-in. `storefront.test.mjs` stubs
   the RPC instead of a Formspree form and asserts the body, including the section, item
   and build context.
-- **The announcement sender is `scripts/send-drop-announcement.mjs`**
-  (`npm run announce:drops`). It reads every `opted_in = true` row with the service-role
-  key, de-duplicates the addresses, renders one announcement (subject, `--type beat|plugin`,
-  summary, URL) and sends it through Resend's batch endpoint in chunks of at most 100.
-  It is a dry run unless `--yes` is passed, so a copy-paste cannot mail the list; `--limit`
-  caps a test run, `--batch-size` tunes the chunking, and `--from` / `RESEND_FROM` sets the
-  sender. A refused batch is reported with its HTTP status and the rest still go out; the
-  command exits 1 if anything failed. Its env is `SUPABASE_URL`,
-  `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY` and `RESEND_FROM`; none of those keys
-  belongs in the repo.
+- **Email is strictly verification / auth codes (OTP).** Marketing broadcasts and
+  Resend subscriber sync are retired: there is no active broadcast CLI, no npm
+  `announce:drops` / `sync:resend` script, no Resend webhook or Edge Function, and no
+  scheduled sync Action. `scripts/send-drop-announcement.mjs` remains only as a legacy
+  module whose pure helpers `drop-subscribers.test.mjs` imports; its CLI refuses to send
+  and prints that marketing broadcasts are disabled. Reminders are calendar-first:
+  `KYROlll_HELPERS.calendarFor(item)` in `catalog.js` builds the one `.ics` shape for
+  beats and plugin drops (including MELTDOWN MT-201 on 2026-12-25 in
+  `Asia/Jerusalem`) with clean titles and no download/asset URLs, and the storefront,
+  beat card and studio modal hand that file over without an email step.
 - `drop-subscribers.test.mjs` (`npm run test:subscribers`) covers all of it offline: both
   migrations' contract, the bridge's normalisation, section defaulting, metadata cleaning,
-  skip and error paths, the two gate wirings, the ticket RPC, the announcement payload,
-  de-duplication and batch sizes, and a stubbed 120-recipient run that counts a refused
-  batch.
+  skip and error paths, the two gate wirings, the ticket RPC, and the legacy broadcast
+  helper contract (payload, de-duplication and batch sizes).
 
 ## Free downloads, the package menu and the gates
 

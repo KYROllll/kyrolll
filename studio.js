@@ -497,58 +497,18 @@
     return node ? String(node.textContent || "").trim() : "";
   }
 
-  /* The MELTDOWN release pass is a real calendar/receipt file. It is handed
-     over the moment the locked CTA is pressed — before any email field is
-     seen — and the same helper backs the card's re-download action. */
-  function icsStamp(ms) {
-    return new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
-  }
-
-  function icsText(value) {
-    return String(value == null ? "" : value)
-      .replace(/\\/g, "\\\\")
-      .replace(/\r?\n/g, "\\n")
-      .replace(/;/g, "\\;")
-      .replace(/,/g, "\\,");
-  }
-
-  function dropReleaseAtMs() {
-    const drop = window.KYROlll_PLUGIN_DROP || null;
-    if (!drop) return null;
-    const helpers = window.KYROlll_HELPERS || {};
-    if (typeof helpers.releaseAt === "function") return helpers.releaseAt(drop);
-    const parsed = Date.parse(drop.releaseAt);
-    return Number.isFinite(parsed) ? parsed : null;
-  }
-
+  /* The MELTDOWN release reminder is built by the shared calendar generator in
+     catalog.js (the same one beats use). It is handed over the moment the
+     locked CTA is pressed — before any email field is seen — and the same
+     helper backs the card's re-download action. */
   function handOverDropCalendar(trigger) {
     const drop = window.KYROlll_PLUGIN_DROP || null;
-    const start = dropReleaseAtMs();
-    if (!drop || start == null) return false;
-    const info = pluginDropIdentity(drop);
-    const end = start + 60 * 60 * 1000;
-    const lines = [
-      "BEGIN:VCALENDAR",
-      "VERSION:2.0",
-      "PRODID:-//kyrolll//STUDIO TOOLS//EN",
-      "CALSCALE:GREGORIAN",
-      "METHOD:PUBLISH",
-      "BEGIN:VEVENT",
-      "UID:" + info.slug + "-release-pass@kyrolll.store",
-      "DTSTAMP:" + icsStamp(Date.now()),
-      "DTSTART:" + icsStamp(start),
-      "DTEND:" + icsStamp(end),
-      "SUMMARY:" + icsText(info.name + " (" + info.id + ") RELEASE PASS"),
-      "DESCRIPTION:" + icsText("RELEASE PASS // " + info.id + " // " + info.date + " // " + info.formats + " // " + info.platforms + " // Open the store: https://www.kyrolll.store/?view=tools"),
-      "LOCATION:" + icsText("https://www.kyrolll.store/?view=tools"),
-      "URL:https://www.kyrolll.store/?view=tools",
-      "END:VEVENT",
-      "END:VCALENDAR",
-      ""
-    ];
-    const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+    const helpers = window.KYROlll_HELPERS || {};
+    const file = helpers.calendarFor ? helpers.calendarFor(drop, { kind: "drop" }) : null;
+    if (!drop || !file || !file.text) return false;
+    const blob = new Blob([file.text], { type: file.mime || "text/calendar;charset=utf-8" });
     const href = URL.createObjectURL(blob);
-    handOverFile(href, trigger, "kyrolll-" + info.id + "-release-pass.ics");
+    handOverFile(href, trigger, file.filename || "kyrolll-MT-201-release-pass.ics");
     window.setTimeout(() => URL.revokeObjectURL(href), 4000);
     return true;
   }

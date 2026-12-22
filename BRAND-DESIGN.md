@@ -30,8 +30,9 @@ npm run build:brand
 ```
 
 This generates the contour JSON, pearl SVG/PNG, social/PDF JPEG, email doodle
-strip, local renderer and background bundles, and `email-template.html`. Ship
-these generated files with the storefront. The renderer has no external CDN
+strip, local renderer and background bundles. Ship these generated files with the
+storefront. `email-template.html` is legacy and not part of the active OTP-only
+email flow. The renderer has no external CDN
 dependency.
 
 ## Store palette: black, white, silver, with the restored hero accent

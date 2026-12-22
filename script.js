@@ -224,6 +224,35 @@ function lockedButtonHTML(beat) {
       </button>`;
 }
 
+/* A calendar-first reminder for a scheduled beat. It builds the .ics with the
+   shared catalog helper, so no download path or asset URL is ever included. */
+function beatCalendarHTML(beat) {
+  return `<button type="button" class="drop-calendar" data-beat-calendar="${attr(beat.id)}">
+        <span>ADD TO CALENDAR (.ICS)</span>
+      </button>`;
+}
+
+function handOverBeatCalendar(beat, trigger) {
+  const helpers = window.KYROlll_HELPERS || {};
+  const file = helpers.calendarFor ? helpers.calendarFor(beat, { kind: "beat" }) : null;
+  if (!file || !file.text) return false;
+  const blob = new Blob([file.text], { type: file.mime || "text/calendar;charset=utf-8" });
+  const href = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = file.filename;
+  link.rel = "noopener";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(href), 4000);
+  if (trigger) {
+    trigger.dataset.calendarState = "added";
+    window.setTimeout(() => { delete trigger.dataset.calendarState; }, 2400);
+  }
+  return true;
+}
+
 function downloadActionsHTML(beat, compact) {
   if (compact) return `<div class="catalog-tile__actions">${downloadTriggerHTML(beat, true)}</div>`;
   return `<div class="download-actions">${downloadTriggerHTML(beat, false)}</div>
@@ -246,7 +275,8 @@ function actionsSlotHTML(beat, compact) {
     return compact
       ? `<div class="catalog-tile__actions">${pill}</div>`
       : `<div class="download-actions">${pill}</div>
-        ${lockedButtonHTML(beat)}`;
+        ${lockedButtonHTML(beat)}
+        ${beatCalendarHTML(beat)}`;
   }
   return downloadActionsHTML(beat, compact);
 }
@@ -587,6 +617,16 @@ window.addEventListener("popstate", () => {
   }
 });
 handleDeepHash();
+
+document.addEventListener("click", (e) => {
+  const calendar = e.target.closest("[data-beat-calendar]");
+  if (!calendar) return;
+  e.preventDefault();
+  const beat = (window.KYROlll_HELPERS && window.KYROlll_HELPERS.beatById)
+    ? window.KYROlll_HELPERS.beatById(calendar.getAttribute("data-beat-calendar"))
+    : null;
+  if (beat) handOverBeatCalendar(beat, calendar);
+});
 
 grid.addEventListener("click", (e) => {
   // The download trigger is delegated globally in downloads.js (the menu is

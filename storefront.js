@@ -259,6 +259,32 @@
     });
   }
 
+  /* Calendar-first reminder for a scheduled record. Built by the shared
+     catalog helper, so beats and the MT-201 drop produce the same .ics shape. */
+  function calendarButtonHTML(beat) {
+    return `<button class="yx-calendar-btn" type="button" data-yx-calendar="${esc(beat.id)}">ADD TO CALENDAR (.ICS)</button>`;
+  }
+
+  function handOverCalendar(beat, trigger) {
+    const file = HELPERS.calendarFor ? HELPERS.calendarFor(beat, { kind: "beat" }) : null;
+    if (!file || !file.text) return false;
+    const blob = new Blob([file.text], { type: file.mime || "text/calendar;charset=utf-8" });
+    const href = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = href;
+    link.download = file.filename;
+    link.rel = "noopener";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(href), 4000);
+    if (trigger) {
+      trigger.dataset.calendarState = "added";
+      window.setTimeout(() => { delete trigger.dataset.calendarState; }, 2400);
+    }
+    return true;
+  }
+
   function renderFocus(beat, keepAudio) {
     /* A rebuild replaces the package rows, so a gate open inside them could only
        be orphaned. Close it first (a no-op when nothing is open): downloads.js
@@ -310,7 +336,7 @@
            </div>`
         : `<p class="yx-focus__closed">THE EXCLUSIVE RIGHTS TO THIS RECORD HAVE BEEN CLAIMED. NO FURTHER LEASES ARE ISSUED.</p>`;
     } else if (pending) {
-      focusPacks.innerHTML = '<p class="yx-focus__closed">THE PACKAGES OPEN THE MOMENT THIS RECORD LANDS.</p>';
+      focusPacks.innerHTML = '<p class="yx-focus__closed">THE PACKAGES OPEN THE MOMENT THIS RECORD LANDS.</p>' + calendarButtonHTML(beat);
     } else {
       focusPacks.innerHTML = PACKAGES.map((pack) => packHTML(pack, beat.id)).join("");
     }
@@ -874,6 +900,12 @@
   });
 
   focusPacks.addEventListener("click", (event) => {
+    const calendar = event.target.closest("[data-yx-calendar]");
+    if (calendar) {
+      if (!state.beat) return;
+      handOverCalendar(state.beat, calendar);
+      return;
+    }
     const button = event.target.closest("[data-yx-pack]");
     if (!button || !state.beat) return;
     if (isLocked(state.beat) || !isReleased(state.beat)) return;
