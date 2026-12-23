@@ -117,11 +117,12 @@
   // on their own schedule, so the UI says so in one line. Every reminder button
   // subscribes to the one unified `kyrolll` calendar (`channel=all`).
   //
-  // Preferred custom-domain base URL once a Cloudflare Custom Domain / Route is
-  // attached to the Worker (for example `https://cal.kyrolll.store` or
-  // `https://www.kyrolll.store`). Leave it empty to keep using
-  // `KYROlll_CALENDAR_RELAY` / `KYROlll_MEDIA_RELAY` (the workers.dev URL).
-  window.KYROlll_CALENDAR_DOMAIN = window.KYROlll_CALENDAR_DOMAIN || "";
+  // The calendar feed uses the Worker's custom domain,
+  // `https://cal.kyrolll.store` (route in `worker/wrangler.toml`). Empty it or
+  // override it to fall back to `KYROlll_CALENDAR_RELAY` /
+  // `KYROlll_MEDIA_RELAY` (the workers.dev URL).
+  window.KYROlll_CALENDAR_DOMAIN = window.KYROlll_CALENDAR_DOMAIN ||
+    "https://cal.kyrolll.store";
   window.KYROlll_CALENDAR_RELAY = window.KYROlll_CALENDAR_RELAY ||
     window.KYROlll_MEDIA_RELAY || "";
   const CALENDAR_FEED_PATH = "/calendar.ics";

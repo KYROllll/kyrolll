@@ -1160,7 +1160,7 @@ test('kyrolll MELTDOWN lives in TOOLS, locked until the countdown lands', async 
   const appleLink = dropModal.links.find((link) => link.kind === 'apple');
   const googleLink = dropModal.links.find((link) => link.kind === 'google');
   assert.match(appleLink.label, /APPLE \/ IOS \/ MACOS/i);
-  assert.equal(appleLink.href, 'webcal://kyrolll-relay.matan-mamadov-5567.workers.dev/calendar.ics?channel=all');
+  assert.equal(appleLink.href, 'webcal://cal.kyrolll.store/calendar.ics?channel=all');
   assert.match(googleLink.label, /GOOGLE CALENDAR/i);
   assert.match(googleLink.href, /^https:\/\/calendar\.google\.com\/calendar\/r\?cid=/);
   assert.equal(decodeURIComponent(googleLink.href.split('cid=')[1]), appleLink.href, 'Google subscribes to the same feed');
@@ -1317,7 +1317,7 @@ test('a scheduled drop counts down and unlocks in place the second its clock lan
   assert.equal(subscription.links.length, 2, 'the chooser offers Apple and Google links');
   const appleSub = subscription.links.find((link) => link.kind === 'apple');
   const googleSub = subscription.links.find((link) => link.kind === 'google');
-  assert.equal(appleSub.href, 'webcal://kyrolll-relay.matan-mamadov-5567.workers.dev/calendar.ics?channel=all');
+  assert.equal(appleSub.href, 'webcal://cal.kyrolll.store/calendar.ics?channel=all');
   assert.match(appleSub.label, /APPLE \/ IOS \/ MACOS/i);
   assert.equal(decodeURIComponent(googleSub.href.split('cid=')[1]), appleSub.href, 'Google subscribes to the same feed');
   assert.equal(googleSub.target, '_blank');
@@ -3246,9 +3246,9 @@ test('the plugin drop notify gate is calendar-only and records anonymous analyti
   assert.equal(dropGate.optin, false, 'the MT-201 modal has no marketing opt-in');
   assert.equal(dropGate.links.length, 2, 'the modal offers the Apple and Google subscription helpers');
   assert.equal(dropGate.links.find((link) => link.kind === 'apple')?.href,
-    'webcal://kyrolll-relay.matan-mamadov-5567.workers.dev/calendar.ics?channel=all');
+    'webcal://cal.kyrolll.store/calendar.ics?channel=all');
   assert.match(dropGate.links.find((link) => link.kind === 'google')?.href || '',
-    /^https:\/\/calendar\.google\.com\/calendar\/r\?cid=webcal%3A%2F%2Fkyrolll-relay\.matan-mamadov-5567\.workers\.dev%2Fcalendar\.ics%3Fchannel%3Dall$/);
+    /^https:\/\/calendar\.google\.com\/calendar\/r\?cid=webcal%3A%2F%2Fcal\.kyrolll\.store%2Fcalendar\.ics%3Fchannel%3Dall$/);
   assert.match(dropGate.note, /EXTERNAL CALENDARS REFRESH PERIODICALLY/i);
 
   await page.waitForTimeout(120);

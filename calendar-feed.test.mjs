@@ -222,18 +222,18 @@ test("the catalog builds kyrolll webcal and Google Calendar subscription helpers
   const helpers = window.KYROlll_HELPERS;
   const all = helpers.calendarSubscription();
   assert.equal(all.channel, "all", "the default subscription target is the unified kyrolll feed");
-  assert.equal(all.feed, "https://kyrolll-relay.matan-mamadov-5567.workers.dev/calendar.ics?channel=all");
-  assert.equal(all.webcal, "webcal://kyrolll-relay.matan-mamadov-5567.workers.dev/calendar.ics?channel=all");
+  assert.equal(all.feed, "https://cal.kyrolll.store/calendar.ics?channel=all");
+  assert.equal(all.webcal, "webcal://cal.kyrolll.store/calendar.ics?channel=all");
   assert.equal(all.google, "https://calendar.google.com/calendar/r?cid=" + encodeURIComponent(all.webcal));
   assert.match(all.note, /EXTERNAL CALENDARS REFRESH PERIODICALLY/);
 
   const beats = helpers.calendarSubscription("beats");
   assert.equal(beats.channel, "beats");
-  assert.equal(beats.feed, "https://kyrolll-relay.matan-mamadov-5567.workers.dev/calendar.ics?channel=beats");
+  assert.equal(beats.feed, "https://cal.kyrolll.store/calendar.ics?channel=beats");
 
   const plugins = helpers.calendarSubscription("plugin");
   assert.equal(plugins.channel, "plugins");
-  assert.match(plugins.webcal, /^webcal:\/\/kyrolll-relay\.matan-mamadov-5567\.workers\.dev\/calendar\.ics\?channel=plugins$/);
+  assert.match(plugins.webcal, /^webcal:\/\/cal\.kyrolll\.store\/calendar\.ics\?channel=plugins$/);
 
   const fallback = helpers.calendarSubscription("something-else");
   assert.equal(fallback.channel, "all");
@@ -266,4 +266,14 @@ test("the calendar feed host can switch to a custom domain", () => {
   assert.equal(sub.google, "https://calendar.google.com/calendar/r?cid=" + encodeURIComponent(sub.webcal));
   assert.match(read("./worker/wrangler.toml"), /custom_domain\s*=\s*true/);
   assert.match(read("./worker/README.md"), /KYROlll_CALENDAR_DOMAIN/);
+});
+
+test("the default calendar feed uses cal.kyrolll.store, never workers.dev", () => {
+  const wrangler = read("./worker/wrangler.toml");
+  assert.match(wrangler, /routes\s*=\s*\[\s*\{\s*pattern\s*=\s*"cal\.kyrolll\.store",\s*custom_domain\s*=\s*true\s*\}/);
+  const window = loadCatalog();
+  const sub = window.KYROlll_HELPERS.calendarSubscription();
+  assert.equal(sub.feed, "https://cal.kyrolll.store/calendar.ics?channel=all");
+  assert.equal(sub.webcal, "webcal://cal.kyrolll.store/calendar.ics?channel=all");
+  assert.doesNotMatch(sub.feed, /workers\.dev/);
 });

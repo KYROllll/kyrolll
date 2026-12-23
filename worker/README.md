@@ -19,16 +19,22 @@ npx wrangler login          # once, opens the browser
 npx wrangler deploy
 ```
 
-`wrangler.toml` names the Worker `kyrolll-relay`, so it deploys to
+`wrangler.toml` names the Worker `kyrolll-relay` and binds the custom domain
+`cal.kyrolll.store` through its `routes` block. The Worker is still reachable at
 `https://kyrolll-relay.matan-mamadov-5567.workers.dev`.
 
-### Custom domain (optional)
+### Calendar custom domain
 
-To move the calendar `webcal://` links away from the `workers.dev` subdomain,
-attach a Cloudflare Custom Domain or Route to the Worker. For example, attach
-`cal.kyrolll.store` (or a `www.kyrolll.store` route) in the Cloudflare
-dashboard, uncomment the matching `routes` block in `worker/wrangler.toml`,
-redeploy, and set the storefront config in `catalog.js`:
+The calendar feed and `webcal://` links use `https://cal.kyrolll.store`:
+
+```text
+https://cal.kyrolll.store/calendar.ics?channel=all
+webcal://cal.kyrolll.store/calendar.ics?channel=all
+```
+
+`storage`/DNS for `cal.kyrolll.store` must live in the same Cloudflare account
+as the Worker, so `wrangler deploy` can create the custom domain route.
+`catalog.js` sets the same host in `window.KYROlll_CALENDAR_DOMAIN`:
 
 ```js
 window.KYROlll_CALENDAR_DOMAIN = "https://cal.kyrolll.store";

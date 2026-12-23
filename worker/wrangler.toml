@@ -2,11 +2,12 @@ name = "kyrolll-relay"
 main = "media-relay.js"
 compatibility_date = "2024-11-01"
 
-# Optional custom domain for the relay (calendar feed + media relay).
-# Attach the DNS record in Cloudflare, then uncomment the route and point
-# window.KYROlll_CALENDAR_DOMAIN in catalog.js at the same host, e.g.
-# https://cal.kyrolll.store. A path route such as www.kyrolll.store/calendar.ics
-# works too; in that case set the base URL to https://www.kyrolll.store.
-# routes = [
-#   { pattern = "cal.kyrolll.store", custom_domain = true }
-# ]
+# Keep the workers.dev URL alive for the media relay (KYROlll_MEDIA_RELAY).
+workers_dev = true
+
+# Custom domain for the relay (calendar feed + media relay). The route binds
+# cal.kyrolll.store to this Worker and creates its DNS record in Cloudflare.
+# catalog.js points the calendar feed at https://cal.kyrolll.store.
+routes = [
+  { pattern = "cal.kyrolll.store", custom_domain = true }
+]

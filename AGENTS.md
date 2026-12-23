@@ -965,9 +965,9 @@ reader, and it uses the service-role key.
   focus, legacy beat card and studio drop modal) subscribes to the unified
   `channel=all` feed. `KYROlll_HELPERS.calendarSubscription(channel)` in `catalog.js`
   builds the `webcal://` Apple/iOS/macOS link and the Google Calendar add-by-URL
-  helper; `window.KYROlll_CALENDAR_DOMAIN` switches the feed to a custom domain
-  (for example `https://cal.kyrolll.store`) once a Cloudflare Custom Domain/Route is
-  attached. The storefront, beat card and studio modal show those links and a
+  helper; the feed and `webcal://` links use the custom domain
+  `https://cal.kyrolll.store` (`window.KYROlll_CALENDAR_DOMAIN`), bound by the
+  `routes` block in `worker/wrangler.toml`. The storefront, beat card and studio modal show those links and a
   one-line refresh note without an email step or a one-off `.ics` download.
 - `drop-subscribers.test.mjs` (`npm run test:subscribers`) covers all of it offline: both
   migrations' contract, the bridge's normalisation, section defaulting, metadata cleaning,
@@ -1424,7 +1424,8 @@ never arrive half-empty:
   release asset with the exact studio `Content-Disposition` and serves the dynamic calendar feed
   at `/calendar.ics` (schedule table in `worker/calendar.js`, no release assets touched). Point
   `window.KYROlll_MEDIA_RELAY` (in `catalog.js`) at the deployed Worker; `?relay=<url>` overrides it
-  for a test, and `window.KYROlll_CALENDAR_DOMAIN` (preferred) or
+  for a test, and `window.KYROlll_CALENDAR_DOMAIN` (default
+  `https://cal.kyrolll.store`, `KYROlll_CALENDAR_DOMAIN` preferred) or
   `window.KYROlll_CALENDAR_RELAY` overrides the calendar feed host. `wrangler`
   prints the URL on deploy, and `worker/README.md` has the steps. GitHub rewrites spaces and
   parentheses in asset names to dots and sends no CORS headers, so without the relay a static
