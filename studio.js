@@ -516,7 +516,8 @@
       feed: feed,
       webcal: webcal,
       google: webcal ? "https://calendar.google.com/calendar/r?cid=" + encodeURIComponent(webcal) : "",
-      note: "EXTERNAL CALENDARS REFRESH PERIODICALLY — NEW DROPS APPEAR AFTER THE NEXT SYNC."
+      note: "EXTERNAL CALENDARS REFRESH PERIODICALLY — NEW DROPS APPEAR AFTER THE NEXT SYNC.",
+      tip: "APPLE CALENDAR DEFAULTS TO EVERY WEEK UNDER INFO -> AUTO-REFRESH — SWITCH TO EVERY 5 MINUTES (OR EVERY HOUR) TO SURFACE NEW DROPS FASTER."
     };
   }
 
@@ -604,12 +605,17 @@
       (() => {
         if (!info.calendar) return '';
         const sub = dropCalendarSubscription();
+        const helpers = window.KYROlll_HELPERS || {};
+        const sync = typeof helpers.calendarSyncMarkup === "function" ? helpers.calendarSyncMarkup(sub.feed) : "";
+        const tip = info.calendarTip || sub.tip || helpers.calendarRefreshTip || "";
         return '<div class="notify-gate__calendar">' +
             '<div class="notify-gate__calendar-links">' +
               '<a class="notify-gate__calendar-btn" href="' + escapeHTML(sub.webcal) + '" data-meltdown-calendar="apple">APPLE / IOS / MACOS</a>' +
               '<a class="notify-gate__calendar-btn" href="' + escapeHTML(sub.google) + '" target="_blank" rel="noopener noreferrer" data-meltdown-calendar="google">GOOGLE CALENDAR</a>' +
             '</div>' +
+            sync +
             '<p class="notify-gate__calendar-note">' + escapeHTML(info.calendarNote || sub.note) + '</p>' +
+            '<p class="notify-gate__calendar-tip">' + escapeHTML(tip) + '</p>' +
           '</div>';
       })() +
       '<p class="notify-gate__badge" data-notify-badge>' +

@@ -2542,6 +2542,230 @@ html.vinyl-dragging * {
   line-height: 1.8;
   letter-spacing: .14em;
 }
+.yx-calendar-sub__tip,
+.notify-gate__calendar-tip {
+  margin: 0;
+  color: #9a9a9a;
+  font-size: 8px;
+  line-height: 1.7;
+  letter-spacing: .12em;
+}
+.notify-gate__calendar-tip {
+  margin-top: 6px;
+  text-align: center;
+}
+
+/* Compact three-step calendar sync loop: subscribed feed -> auto-refresh
+   pulse -> new drop arriving on its own. Pure CSS/SVG, equal-channel greys,
+   and the drops rest visible when motion is reduced or paused. */
+.yx-calendar-sync {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  margin: 2px 0;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  background: rgba(0, 0, 0, .28);
+  color: #ffffff;
+  text-align: left;
+}
+.yx-calendar-sync__rail {
+  position: absolute;
+  left: 24px;
+  top: 24px;
+  bottom: 24px;
+  width: 1px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .28), rgba(255, 255, 255, .12));
+  pointer-events: none;
+}
+.yx-calendar-sync__rail-dot {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 8px rgba(255, 255, 255, .55);
+  opacity: 0;
+  animation: yxCalendarSyncRail 6s cubic-bezier(.4, 0, .2, 1) infinite;
+}
+.yx-calendar-sync__step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 7px 0;
+}
+.yx-calendar-sync__node {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, .26);
+  border-radius: 50%;
+  background: #080808;
+  color: #cfcfcf;
+}
+.yx-calendar-sync__icon {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.yx-calendar-sync__icon--refresh {
+  transform-origin: 50% 50%;
+  animation: yxCalendarSyncTurn 6s cubic-bezier(.4, 0, .2, 1) infinite;
+}
+.yx-calendar-sync__step--refresh .yx-calendar-sync__node {
+  animation: yxCalendarSyncRefreshNode 6s ease infinite;
+}
+.yx-calendar-sync__step--refresh .yx-calendar-sync__node::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border: 1px solid rgba(255, 255, 255, .62);
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(.75);
+  pointer-events: none;
+  animation: yxCalendarSyncPulse 6s ease-out infinite;
+}
+.yx-calendar-sync__body {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.yx-calendar-sync__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  color: #ffffff;
+  font-size: 8px;
+  line-height: 1.4;
+  letter-spacing: .15em;
+}
+.yx-calendar-sync__label .brand-name {
+  font-size: 9px;
+  letter-spacing: .2em;
+}
+.yx-calendar-sync__num {
+  color: #6a6a6a;
+  font-size: 7px;
+  letter-spacing: .12em;
+  font-variant-numeric: tabular-nums;
+}
+.yx-calendar-sync__feed {
+  color: #a8a8a8;
+  font-size: 7px;
+  line-height: 1.55;
+  letter-spacing: .04em;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+.yx-calendar-sync__meta {
+  color: #777777;
+  font-size: 7px;
+  line-height: 1.5;
+  letter-spacing: .16em;
+}
+.yx-calendar-sync__drops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 1px 0;
+}
+.yx-calendar-sync__drop {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 7px;
+  border: 1px solid rgba(255, 255, 255, .34);
+  background: rgba(255, 255, 255, .06);
+  color: #ffffff;
+  font-size: 7px;
+  line-height: 1;
+  letter-spacing: .16em;
+  animation: yxCalendarSyncDrop 6s cubic-bezier(.22, .61, .36, 1) infinite;
+}
+.yx-calendar-sync__drop--meltdown {
+  animation-name: yxCalendarSyncDropB;
+}
+.yx-calendar-sync__step--drop .yx-calendar-sync__node {
+  animation: yxCalendarSyncNode 6s ease infinite;
+}
+@keyframes yxCalendarSyncRail {
+  0% { top: 0; opacity: 0; transform: scale(.8); }
+  8% { opacity: 1; transform: scale(1); }
+  12% { top: 0; }
+  50% { top: 50%; }
+  60% { top: 100%; opacity: 1; }
+  68%, 100% { top: 100%; opacity: 0; }
+}
+@keyframes yxCalendarSyncTurn {
+  0%, 20% { transform: rotate(0deg); }
+  48% { transform: rotate(360deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes yxCalendarSyncRefreshNode {
+  0%, 20% { border-color: rgba(255, 255, 255, .26); color: #cfcfcf; }
+  30%, 46% { border-color: #ffffff; color: #ffffff; }
+  58%, 100% { border-color: rgba(255, 255, 255, .26); color: #cfcfcf; }
+}
+@keyframes yxCalendarSyncPulse {
+  0%, 22% { opacity: 0; transform: scale(.75); }
+  30% { opacity: .6; transform: scale(1); }
+  52%, 100% { opacity: 0; transform: scale(1.55); }
+}
+@keyframes yxCalendarSyncDrop {
+  0%, 48% { opacity: 0; transform: translateY(3px); }
+  58%, 88% { opacity: 1; transform: translateY(0); }
+  96%, 100% { opacity: 0; transform: translateY(0); }
+}
+@keyframes yxCalendarSyncDropB {
+  0%, 54% { opacity: 0; transform: translateY(3px); }
+  64%, 84% { opacity: 1; transform: translateY(0); }
+  92%, 100% { opacity: 0; transform: translateY(0); }
+}
+@keyframes yxCalendarSyncNode {
+  0%, 44% { border-color: rgba(255, 255, 255, .26); color: #cfcfcf; background: #080808; }
+  58%, 78% { border-color: #ffffff; color: #ffffff; background: rgba(255, 255, 255, .08); }
+  92%, 100% { border-color: rgba(255, 255, 255, .26); color: #cfcfcf; background: #080808; }
+}
+.motion-paused .yx-calendar-sync__rail-dot,
+.motion-paused .yx-calendar-sync__icon--refresh,
+.motion-paused .yx-calendar-sync__step--refresh .yx-calendar-sync__node,
+.motion-paused .yx-calendar-sync__step--refresh .yx-calendar-sync__node::after,
+.motion-paused .yx-calendar-sync__drop,
+.motion-paused .yx-calendar-sync__step--drop .yx-calendar-sync__node {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .yx-calendar-sync__rail-dot { display: none; }
+  .yx-calendar-sync__icon--refresh,
+  .yx-calendar-sync__step--refresh .yx-calendar-sync__node,
+  .yx-calendar-sync__step--refresh .yx-calendar-sync__node::after,
+  .yx-calendar-sync__drop,
+  .yx-calendar-sync__step--drop .yx-calendar-sync__node {
+    animation: none;
+  }
+  .yx-calendar-sync__step--refresh .yx-calendar-sync__node::after {
+    opacity: .32;
+    transform: none;
+  }
+  .yx-calendar-sync__drop {
+    opacity: 1;
+    transform: none;
+  }
+}
 
 .drop-locked {
   display: flex;
