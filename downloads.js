@@ -263,7 +263,7 @@
      whole flow: it carries the address from the email step, the verified full
      name and stroke count from the signature step, the exact serial the PDF will
      print, and the package/beat context the dashboard needs to read the row. */
-  function analyticsPayload(beat, pack, email, fullName, serial, optin, strokeCount) {
+  function analyticsPayload(beat, pack, email, fullName, serial, strokeCount) {
     const shortTitle = callName(beat);
     const name = String(fullName == null ? "" : fullName).trim() || String(email || "").trim();
     return {
@@ -279,7 +279,6 @@
       includedFiles: packageFileSummary(beat, pack),
       licenseSerial: String(serial || ""),
       gateStepsCompleted: GATE_STEP_SUMMARY,
-      newsletterOptIn: optin ? "YES" : "NO",
       signatureMethod: "TYPED NAME + DRAWN SIGNATURE",
       signatureStrokes: String(Math.max(0, Number(strokeCount) || 0)),
       deviceType: analyticsDeviceType(),
@@ -1039,10 +1038,9 @@
     '</div>';
   }
 
-  /* The email form used by every gate: one address field, the mandatory opt-in
-     checkbox (required and pre-ticked, so it must be deliberately kept) and a
-     real POST action so the form also works with scripting out of the way. */
-  function emailFormHTML(optin) {
+  /* The email form used by every gate: one address field and a real POST
+     action so the form also works with scripting out of the way. */
+  function emailFormHTML() {
     const endpoint = newsletterEndpoint();
     return '<form class="gate-form" data-gate-form novalidate' +
         (endpoint ? ' action="' + escapeHTML(endpoint) + '" method="post"' : '') + '>' +
@@ -1050,7 +1048,6 @@
           '<span class="gate-field__tick" aria-hidden="true">' + tickSVG() + '</span></span>' +
           '<input class="gate-input" id="gate-email" name="email" type="email" inputmode="email" autocomplete="off" spellcheck="false" placeholder="you@email.com" required>' +
         '</label>' +
-        '<label class="gate-optin"><input type="checkbox" id="gate-optin" name="opt_in" checked required><span>' + (optin || "EMAIL ME FUTURE BEAT DROPS &amp; UPDATES") + '</span></label>' +
         '<input type="hidden" name="embed" value="1">' +
         '<input type="hidden" name="tag" value="beat-download">' +
         '<input type="hidden" name="_subject" value="kyrolll BEAT DOWNLOAD">' +
@@ -1064,22 +1061,20 @@
   }
 
   /* Email gate body — the first and only step of every package's gate. The
-     address plus the mandatory opt-in are all it asks for; submitting hands
-     the same card to the REVIEW & SIGN stage. */
+     address is all it asks for; submitting hands the same card to the REVIEW
+     & SIGN stage. */
   function emailGateBody(pack, opts) {
     const label = (opts && opts.submit) || "UNLOCK DOWNLOAD";
     const inline = !!(opts && opts.inline);
     const endpoint = newsletterEndpoint();
     if (inline) {
-      /* Bare-minimum inline email step: a single input line, a compact opt-in,
-         and tight action buttons — nothing else. */
+      /* Bare-minimum inline email step: a single input line and tight action
+         buttons — nothing else. */
       return stepRail("email") +
           '<form class="gate-form" data-gate-form novalidate' +
           (endpoint ? ' action="' + escapeHTML(endpoint) + '" method="post"' : '') + '>' +
           '<input class="gate-input" id="gate-email" name="email" type="email" inputmode="email" ' +
             'autocomplete="off" spellcheck="false" placeholder="EMAIL" required>' +
-          '<label class="gate-optin gate-optin--mini"><input type="checkbox" id="gate-optin" ' +
-            'name="opt_in" checked required><span>UPDATES</span></label>' +
           '<input type="hidden" name="embed" value="1">' +
           '<input type="hidden" name="tag" value="beat-download">' +
           '<input type="hidden" name="_subject" value="kyrolll BEAT DOWNLOAD">' +
@@ -1094,13 +1089,13 @@
     const copy = (opts && opts.copy === false) ? "" :
       '<p class="gate-panel__copy">ENTER YOUR EMAIL TO UNLOCK THE ' + escapeHTML(pack.name) + '.</p>';
     return copy +
-      emailFormHTML(opts && opts.optin) +
+      emailFormHTML() +
       '<p class="gate-error" id="gate-error" role="alert" hidden></p>' +
       '<div class="gate-panel__actions">' +
         '<button type="button" class="kyrolll-btn kyrolll-btn--ghost" data-gate-cancel>CANCEL</button>' +
         '<button type="button" class="kyrolll-btn" data-gate-submit disabled>' + escapeHTML(label) + '</button>' +
       '</div>' +
-      ((opts && opts.hint === false) ? '' : '<p class="gate-panel__hint" id="gate-hint">ENTER EMAIL, TICK THE BOX AND SUBMIT</p>');
+      ((opts && opts.hint === false) ? '' : '<p class="gate-panel__hint" id="gate-hint">ENTER EMAIL TO CONTINUE</p>');
   }
 
   /* The completed gate is the same panel, wearing its ALL SET face: the form
@@ -1257,7 +1252,7 @@
       '<p class="gate-panel__hint" id="gate-hint">ENTER THE 6-DIGIT CODE TO CONTINUE</p>';
   }
 
-  function showCodeStage(beat, pack, email, onUnlocked, optin) {
+  function showCodeStage(beat, pack, email, onUnlocked) {
     const modal = gate && gate.el;
     const card = modal && modal.querySelector(".gate-panel__card");
     if (!modal || !card) return;
@@ -1356,7 +1351,7 @@
       }
       const hint = modal.querySelector("#gate-hint");
       if (hint) hint.textContent = "EMAIL VERIFIED — REVIEW & SIGN TO UNLOCK";
-      showSignStage(beat, pack, email, onUnlocked, optin);
+      showSignStage(beat, pack, email, onUnlocked);
     }
     const pasteBtn = modal.querySelector("[data-gate-paste]");
     if (pasteBtn) {
@@ -1469,7 +1464,7 @@
       '<p class="sign-terms__end">END OF TERMS</p>';
   }
 
-  function showSignStage(beat, pack, email, onUnlocked, optin) {
+  function showSignStage(beat, pack, email, onUnlocked) {
     const modal = gate && gate.el;
     const card = modal && modal.querySelector(".gate-panel__card");
     if (!modal || !card) return;
@@ -1840,19 +1835,15 @@
       submitBtn.disabled = true;
       if (hint) hint.textContent = "SIGNED — UNLOCKING YOUR FILES…";
       /* This is the single authoritative Formspree POST. By now the email step
-         has supplied the address and opt-in, and this stage supplies the
-         verified name and drawing, so the record is complete. The serial is
-         minted here and travels in the flow URL so the download page — and the
-         PDF it issues — print exactly the serial already recorded. */
+         has supplied the address, and this stage supplies the verified name
+         and drawing, so the record is complete. The serial is minted here and
+         travels in the flow URL so the download page — and the PDF it issues —
+         print exactly the serial already recorded. */
       const serial = makeLicenseSerial(beat);
-      const payload = analyticsPayload(beat, pack, email, typedName(), serial, optin, strokes.length);
+      const payload = analyticsPayload(beat, pack, email, typedName(), serial, strokes.length);
       postAnalytics(payload).then((res) => {
         if (!res.ok && typeof console !== "undefined") console.warn("kyrolll analytics post failed:", res.error);
       });
-      /* The drop opt-in itself is not a Formspree submission: it goes straight
-         to the store's shared Supabase subscriber register. Best-effort, so a
-         failed write never holds the files back. */
-      saveDropSubscriber(email, "beat", optin, true, beatSubscriberContext(beat, pack, serial));
       /* The panel stays in place and turns into the ALL SET confirmation; the
          flow moves on from `finalizeGate`, which collapses it on the way out. */
       finalizeGate(beat, pack, onUnlocked, email, serial);
@@ -1945,10 +1936,6 @@
       try { if (input) input.focus(); } catch (err) { /* ignore */ }
       return;
     }
-    if (!state.optin) {
-      showGateError(errEl, "TICK THE BOX TO UNLOCK YOUR DOWNLOAD");
-      return;
-    }
     hideGateError(errEl);
     if (submit) submit.disabled = true;
     const hint = modal.querySelector("#gate-hint");
@@ -1960,7 +1947,7 @@
        break on a preview or a misconfigured deploy. */
     if (!configured) {
       if (hint) hint.textContent = "EMAIL CONFIRMED — REVIEW & SIGN TO UNLOCK";
-      showSignStage(beat, pack, state.email, onUnlocked, state.optin);
+      showSignStage(beat, pack, state.email, onUnlocked);
       return;
     }
 
@@ -1968,7 +1955,7 @@
     try {
       if (typeof AUTH.isVerified === "function" && AUTH.isVerified(state.email)) {
         if (hint) hint.textContent = "EMAIL VERIFIED — REVIEW & SIGN TO UNLOCK";
-        showSignStage(beat, pack, state.email, onUnlocked, state.optin);
+        showSignStage(beat, pack, state.email, onUnlocked);
         return;
       }
     } catch (e) { /* fall through to OTP */ }
@@ -1980,10 +1967,10 @@
     if (!res || !res.ok) {
       showGateError(errEl, (res && res.error) ? String(res.error).toUpperCase() : "COULD NOT SEND CODE — TRY AGAIN");
       if (submit) submit.disabled = false;
-      if (hint) hint.textContent = "ENTER EMAIL, TICK THE BOX AND SUBMIT";
+      if (hint) hint.textContent = "ENTER EMAIL TO CONTINUE";
       return;
     }
-    showCodeStage(beat, pack, state.email, onUnlocked, state.optin);
+    showCodeStage(beat, pack, state.email, onUnlocked);
   }
 
   /* ---------------------------------------------------------- openGate dispatcher
@@ -2029,33 +2016,29 @@
     const modal = panel;
     const submit = modal.querySelector("[data-gate-submit]");
     const input = modal.querySelector("#gate-email");
-    const optin = modal.querySelector("#gate-optin");
     const errEl = modal.querySelector("#gate-error");
     const hint = modal.querySelector("#gate-hint");
     const form = modal.querySelector("[data-gate-form]");
     if (form) form.addEventListener("submit", (ev) => ev.preventDefault());
 
-    /* The whole gate, for every package: the address AND the mandatory opt-in,
-       then the license. Nothing else stands in front of the files — no social
-       step, no like, no follow, no subscribe. */
+    /* The whole gate, for every package: the address, then the license.
+       Nothing else stands in front of the files — no social step, no like, no
+       follow, no subscribe. */
     const STEP_COPY = {
-      idle: "ENTER EMAIL, TICK THE BOX AND SUBMIT",
+      idle: "ENTER EMAIL TO CONTINUE",
       ready: "ALL SET — REVIEW & SIGN"
     };
     const readState = () => ({
-      email: String(input && input.value || "").trim(),
-      optin: !!(optin && optin.checked)
+      email: String(input && input.value || "").trim()
     });
     function refresh() {
       const emailOk = EMAIL_RE.test(String(input && input.value || "").trim());
-      const ready = emailOk && !!(optin && optin.checked);
-      submit.disabled = !ready;
+      submit.disabled = !emailOk;
       setFieldValid(modal, emailOk);
       hideGateError(errEl);
-      if (hint) hint.textContent = ready ? STEP_COPY.ready : STEP_COPY.idle;
+      if (hint) hint.textContent = emailOk ? STEP_COPY.ready : STEP_COPY.idle;
     }
     input && input.addEventListener("input", refresh);
-    optin && optin.addEventListener("change", refresh);
     input && input.addEventListener("keydown", (ev) => {
       if (ev.key !== "Enter") return;
       ev.preventDefault();
@@ -2082,72 +2065,6 @@
     // deliberately no Escape or outside-click close, so a stray tap or key can
     // never wipe the gate or the signature in progress.
     wireGateDismiss(modal);
-  }
-
-  /* ------------------------------------------------------ drop subscribers
-     Record the gate's opt-in in the store's subscriber register
-     (`drop_subscribers` in Supabase, written by supabase-subscribers.js). The
-     beat gate is source "beat"; the kyrolll MANAGER gate records "app" from
-     studio.js. Only an opted-in address is written and nothing is kept in the
-     browser, so the register is the single source for drop mail.
-
-     `context` names where the opt-in came from (section, item and a small
-     metadata record), so one register can tell a beat from a build. */
-  function saveDropSubscriber(email, source, optin, verified, context) {
-    const subs = window.KYROlll_SUBSCRIBERS;
-    if (!subs || typeof subs.save !== "function") return;
-    const extra = context || {};
-    try {
-      Promise.resolve(subs.save({
-        email: email,
-        source: source,
-        optedIn: !!optin,
-        verified: !!verified,
-        section: extra.section,
-        itemId: extra.itemId,
-        itemTitle: extra.itemTitle,
-        metadata: extra.metadata,
-        interest: extra.interest
-      })).catch(() => { /* the record is never a gate on the files */ });
-    } catch (e) { /* the record is never a gate on the files */ }
-  }
-
-  /* The beat's own context for the subscriber row: the archive section, the
-     record, and a small record of the flow (package, serial, the steps that
-     were actually completed). No address and no signature ever goes here. */
-  function beatSubscriberContext(beat, pack, serial) {
-    return {
-      section: "FREE BEATS",
-      itemId: beat && beat.id,
-      itemTitle: beat && beat.title,
-      interest: {
-        type: "beat",
-        slug: (beat && (beat.slug || beat.id)) || "",
-        name: (beat && beat.title) || "",
-        source: "web",
-        category: "beats",
-        eventType: "download",
-        metadata: {
-          surface: "beat gate",
-          category: "beats",
-          beatId: beat && beat.id,
-          package: pack && pack.id
-        }
-      },
-      metadata: {
-        surface: "beat gate",
-        category: "beats",
-        beat: {
-          id: beat && beat.id,
-          title: beat && beat.title,
-          bpm: beat && beat.bpm,
-          key: beat && beat.key
-        },
-        package: pack && pack.id,
-        license: serial,
-        actions: ["email gate", "license signed", "exclusive claim"]
-      }
-    };
   }
 
   /* ------------------------------------------------------- analytics submission

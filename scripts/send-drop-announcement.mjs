@@ -5,7 +5,8 @@
    Marketing broadcasts and subscriber sync are disabled. This module is kept
    only because `drop-subscribers.test.mjs` imports its pure helpers
    (dedupeEmails, buildAnnouncement, parseArgs, runAnnouncement, ...) as an
-   offline contract test. Its CLI refuses to send.
+   offline contract test. There is no email-send path and no provider URL left
+   in this file; its CLI prints the retired notice and exits 1.
 
    Usage:
      node scripts/send-drop-announcement.mjs   # prints retired notice, exits 1
@@ -13,7 +14,7 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-export const RESEND_BATCH_MAX = 100;
+const BATCH_MAX = 100;
 export const SUPABASE_PAGE_SIZE = 1000;
 export const DEFAULT_FROM = "kyrolll <kyrolll@kyrolll.store>";
 export const SOURCES = ["beat", "plugin"];
@@ -27,7 +28,6 @@ export const INTEREST_TYPES = ["beat", "plugin", "app_download", "update"];
 export const CATEGORIES = ["beats", "app_and_drops", "support"];
 export const ACTIVITY_EVENT_TYPES = ["signup", "download", "drop_interest", "ticket"];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const RESEND_BATCH_URL = "https://api.resend.com/emails/batch";
 const EMAIL_TEMPLATE = readFileSync(new URL("./email-template.html", import.meta.url), "utf8");
 const CATEGORY_ALIASES = {
   all: "all", beats: "beats", beat: "beats",
@@ -124,7 +124,7 @@ export function dedupeEmails(rows) {
 }
 
 export function chunk(list, size) {
-  const width = Math.max(1, Math.floor(Number(size) || RESEND_BATCH_MAX));
+  const width = Math.max(1, Math.floor(Number(size) || BATCH_MAX));
   const out = [];
   for (let i = 0; i < list.length; i += width) out.push(list.slice(i, i + width));
   return out;
@@ -211,7 +211,7 @@ export function parseArgs(argv) {
     type: "beat", subject: "", summary: "", url: "", from: "",
     category: "all", interestType: "", itemSlug: "", testEmail: "",
     source: "", schedule: "",
-    verifiedOnly: false, batchSize: RESEND_BATCH_MAX, limit: 0,
+    verifiedOnly: false, batchSize: BATCH_MAX, limit: 0,
     yes: false, dryRun: false
   };
   const list = argv || [];
@@ -407,52 +407,6 @@ export function recipientMessage(email, announcement, from, schedule) {
   return message;
 }
 
-/* Send in batches of `batchSize` through Resend's batch endpoint. A refused
-   batch is recorded and the rest still go out. */
-export async function sendAnnouncement(options) {
-  const opts = options || {};
-  const fetchImpl = opts.fetchImpl || fetch;
-  const from = String(opts.from || "").trim();
-  if (!from) throw new Error("a sender address (RESEND_FROM or --from) is required");
-  if (!opts.apiKey) throw new Error("RESEND_API_KEY is required");
-  const batchSize = Math.max(1, Math.min(RESEND_BATCH_MAX, Number(opts.batchSize) || RESEND_BATCH_MAX));
-  const emails = opts.emails || [];
-  const schedule = normalizeSchedule(opts.schedule || opts.scheduledAt);
-  const batches = chunk(emails, batchSize);
-  const failures = [];
-  let sent = 0;
-
-  for (let index = 0; index < batches.length; index += 1) {
-    const batch = batches[index];
-    const body = batch.map((email) => recipientMessage(email, opts.announcement, from, schedule));
-    let res;
-    try {
-      res = await fetchImpl(RESEND_BATCH_URL, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${opts.apiKey}`,
-          "Content-Type": "application/json",
-          Accept: "application/json"
-        },
-        body: JSON.stringify(body)
-      });
-    } catch (error) {
-      failures.push({ batch: index + 1, count: batch.length, status: 0, error: (error && error.message) || "network error" });
-      continue;
-    }
-    if (!res || !res.ok) {
-      let detail = "";
-      try { detail = res && typeof res.text === "function" ? await res.text() : ""; } catch (error) { detail = ""; }
-      failures.push({ batch: index + 1, count: batch.length, status: res ? res.status : 0, error: detail || "request refused" });
-      continue;
-    }
-    sent += batch.length;
-    if (typeof opts.onBatch === "function") opts.onBatch({ batch: index + 1, total: batches.length, count: batch.length });
-  }
-
-  return { sent, batches: batches.length, failures };
-}
-
 /* Whole run, with injection points so the tests can exercise it offline. */
 export async function runAnnouncement(options) {
   const opts = options || {};
@@ -479,6 +433,10 @@ export async function runAnnouncement(options) {
         throw new Error(`refusing to send ${itemSlug} before unlock (${unlockAt}) — pass --schedule ${unlockAt}`);
       }
     }
+  }
+
+  if (!opts.dryRun) {
+    throw new Error("marketing broadcasts are disabled — email is used only for verification/auth codes (OTP)");
   }
 
   let emails;
@@ -511,7 +469,7 @@ export async function runAnnouncement(options) {
     });
     emails = dedupeEmails(rows);
   }
-  const batchSize = Math.max(1, Math.min(RESEND_BATCH_MAX, Number(opts.batchSize) || RESEND_BATCH_MAX));
+  const batchSize = Math.max(1, Math.min(BATCH_MAX, Number(opts.batchSize) || BATCH_MAX));
   const plan = {
     subject: announcement.subject,
     type: announcement.type,
@@ -543,29 +501,9 @@ export async function runAnnouncement(options) {
   log(`batches: ${plan.batches} x up to ${plan.batchSize}`);
   emails.slice(0, 3).forEach((email) => log(`  sample: ${maskEmail(email)}`));
 
-  if (opts.dryRun) {
-    emails.forEach((email) => log(`  email: ${email}`));
-    log("dry run — nothing was sent (pass --yes to send)");
-    return { ...plan, dryRun: true, sent: 0, failures: [] };
-  }
-  if (!emails.length) {
-    log("no opted-in subscribers — nothing to send");
-    return { ...plan, dryRun: false, sent: 0, failures: [] };
-  }
-
-  const result = await sendAnnouncement({
-    emails, announcement, apiKey: opts.apiKey, from: opts.from, batchSize, fetchImpl, schedule,
-    onBatch: ({ batch, total, count }) => log(`  batch ${batch}/${total} accepted (${count})`)
-  });
-
-  log(`sent: ${result.sent} / ${emails.length}`);
-  if (result.failures.length) {
-    log(`failed batches: ${result.failures.length}`);
-    result.failures.forEach((failure) => {
-      log(`  batch ${failure.batch} (${failure.count} emails) → HTTP ${failure.status}: ${failure.error}`);
-    });
-  }
-  return { ...plan, dryRun: false, ...result };
+  emails.forEach((email) => log(`  email: ${email}`));
+  log("dry run — nothing was sent (broadcasts are disabled)");
+  return { ...plan, dryRun: true, sent: 0, failures: [] };
 }
 
 async function main() {

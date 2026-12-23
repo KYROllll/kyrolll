@@ -425,12 +425,12 @@
 
   /* ------------------------------------------------- app download gate
      Every MANAGER build sits behind the store's own email gate before the
-     transfer starts: an address, an explicit opt-in and — when Supabase Auth
-     is configured — the same 6-digit code the beat gates use. The verified
-     address is recorded in the store's shared Supabase subscriber register
-     (`drop_subscribers`, source "app"), then the file is handed over. If
-     Supabase is off (a preview or a local run), the flow still ends in the
-     download, so the storefront cannot dead-end on a missing service. */
+     transfer starts: an address and — when Supabase Auth is configured — the
+     same 6-digit verification code the beat gates use. Email is used only for
+     that auth code; nothing is added to a marketing or subscriber list. The
+     file is handed over after the code verifies. If Supabase is off (a preview
+     or a local run), the flow still ends in the download, so the storefront
+     cannot dead-end on a missing service. */
   /* One strict "is this address finished" test: a non-empty local part, a
      domain of real labels (no leading/trailing dot, no double dot, no space)
      and a letters-only TLD of two or more. It is used both to arm the send
@@ -497,11 +497,6 @@
       try { appGateFocus.focus({ preventScroll: true }); } catch (error) { /* ignore */ }
     }
     appGateFocus = null;
-  }
-
-  function rowText(row, selector) {
-    const node = row && row.querySelector ? row.querySelector(selector) : null;
-    return node ? String(node.textContent || "").trim() : "";
   }
 
   /* The MELTDOWN release reminder is built by the shared calendar generator in
@@ -631,9 +626,8 @@
   }
 
   /* One gate serves every build surface: the MANAGER desktop app and the
-     MELTDOWN plugin drop. The job carries the product name and the subscriber
-     context, so the two can never disagree and a plugin drop is recorded as
-     `source: "plugin"`. */
+     MELTDOWN plugin drop. The job carries the product name and the gate copy,
+     so the two can never disagree. */
   function managerGateMeta(key) {
     const versionNode = section && section.querySelector("[data-studio-version]");
     const release = versionNode ? String(versionNode.textContent || "").trim() : "";
@@ -651,88 +645,9 @@
     };
   }
 
-  /* The STUDIO TOOLS context for a subscriber row: the product, the build
-     that was released and a small record of the flow. The address is the only
-     personal value in the row; no signature or session token is stored. */
-  function appSubscriberContext(row, key) {
-    const meta = activeGateMeta || {};
-    const os = rowText(row, ".studio-dl__os");
-    const arch = rowText(row, ".studio-dl__arch");
-    const file = row && row.getAttribute
-      ? (row.getAttribute("data-studio-file") || row.getAttribute("data-meltdown-file") || "")
-      : "";
-    const versionNode = section && section.querySelector("[data-studio-version]");
-    const release = meta.release || (versionNode ? String(versionNode.textContent || "").trim() : "");
-    const product = meta.product || "kyrolll MANAGER";
-    const itemTitle = meta.itemTitle || [product, os, arch].filter(Boolean).join(" — ");
-    const fallbackSource = /plugin/i.test(String(key || "")) ? "plugin" : "app";
-    const source = meta.source || fallbackSource;
-    const dropInfo = pluginDropIdentity();
-    const isPlugin = source === "plugin" || /meltdown/i.test(String(key || ""));
-    const interest = isPlugin
-      ? {
-          type: "plugin",
-          slug: dropInfo.slug,
-          name: dropInfo.name,
-          source: "app",
-          category: "app_and_drops",
-          eventType: "download",
-          metadata: { surface: "plugin download gate", category: "app_and_drops", dropId: dropInfo.id, build: key, release: release }
-        }
-      : {
-          type: "app_download",
-          slug: "kyrolll-manager",
-          name: "kyrolll MANAGER",
-          source: "manager",
-          category: "app_and_drops",
-          eventType: "download",
-          metadata: { surface: "app download gate", category: "app_and_drops", build: key, release: release }
-        };
-    return {
-      source: source,
-      section: meta.sectionName || "STUDIO TOOLS",
-      itemId: key,
-      itemTitle: itemTitle,
-      interest: interest,
-      metadata: {
-        surface: meta.surface || "app gate",
-        category: "app_and_drops",
-        product: product,
-        release: release,
-        build: { key: key, file: file, platform: os, architecture: arch },
-        actions: ["email gate", "code verified", "download started"]
-      }
-    };
-  }
-
-  /* The verified address goes to the shared Supabase subscriber register, and
-     the transfer never waits on it: a failed or slow record is swallowed so the
-     visitor still gets the file. */
-  async function recordAppSubscriber(email, key, row) {
-    const subs = window.KYROlll_SUBSCRIBERS;
-    if (!subs || typeof subs.save !== "function") return;
-    let context = { source: "app", section: "STUDIO TOOLS", itemId: key, itemTitle: "", metadata: {}, interest: null };
-    try { context = appSubscriberContext(row, key); } catch (error) { /* keep the plain context */ }
-    try {
-      await subs.save({
-        email: email,
-        source: context.source,
-        optedIn: true,
-        verified: true,
-        section: context.section,
-        itemId: context.itemId,
-        itemTitle: context.itemTitle,
-        metadata: context.metadata,
-        interest: context.interest
-      });
-    } catch (error) { /* the record is not a gate on the file */ }
-  }
-
   function startAppDownload(email, key, row, url) {
-    Promise.resolve(recordAppSubscriber(email, key, row)).finally(() => {
-      closeAppGate(false);
-      handOverFile(url, row);
-    });
+    closeAppGate(false);
+    handOverFile(url, row);
   }
 
   function appSheet() {
@@ -899,7 +814,7 @@
     const configured = !!(AUTH && typeof AUTH.isConfigured === "function" && AUTH.isConfigured());
     const submitLabel = configured ? "SEND CODE" : "CONTINUE";
     const meta = activeGateMeta || managerGateMeta(key);
-    const baseHint = "ENTER YOUR EMAIL AND TICK THE BOX TO CONTINUE";
+    const baseHint = "ENTER YOUR EMAIL TO CONTINUE";
     const readyHint = configured
       ? "PRESS SEND CODE TO GET A 6-DIGIT CODE"
       : "PRESS CONTINUE TO GET THE BUILD";
@@ -912,8 +827,6 @@
           '<input class="gate-input" id="app-gate-email" name="email" type="email" inputmode="email" ' +
             'autocomplete="off" spellcheck="false" placeholder="YOU@EMAIL.COM" required>' +
         '</label>' +
-        '<label class="gate-optin"><input type="checkbox" id="app-gate-optin" name="opt_in">' +
-          '<span>EMAIL ME WHEN NEW PLUG-INS AND APP BUILDS RELEASE</span></label>' +
       '</form>' +
       '<p class="gate-error" id="app-gate-error" role="alert" hidden></p>' +
       '<div class="gate-panel__actions">' +
@@ -924,20 +837,17 @@
 
     const form = sheet.querySelector("[data-app-form]");
     const input = sheet.querySelector("#app-gate-email");
-    const optin = sheet.querySelector("#app-gate-optin");
     const sendBtn = sheet.querySelector("[data-app-send]");
     const cancelBtn = sheet.querySelector("[data-app-cancel]");
     const hintEl = sheet.querySelector("#app-gate-hint");
 
     const readEmail = () => String(input && input.value || "").trim();
-    const optedIn = () => !!(optin && optin.checked);
 
-    /* The send control is only white and live once the address is well formed
-       AND the consent box is ticked; until then it stays a dark, dead button. */
+    /* The send control is white and live once the address is well formed;
+       until then it stays a dark, dead button. */
     const refresh = () => {
       const emailOk = isEmailAddress(readEmail());
-      const opted = optedIn();
-      if (sendBtn) sendBtn.disabled = !(emailOk && opted);
+      if (sendBtn) sendBtn.disabled = !emailOk;
       /* A well-formed address retires any stale refusal at once, so a message
          from an earlier attempt can never sit under a valid field. */
       if (emailOk) setAppError("");
@@ -945,19 +855,13 @@
         /* While the visitor is still typing, the hint stays neutral. The
            missing-address refusal belongs to an explicit submit attempt
            (`showBlocked`), never to a half-typed address. */
-        if (!opted && emailOk) hintEl.textContent = "TICK THE BOX TO ENABLE " + submitLabel;
-        else if (emailOk && opted) hintEl.textContent = readyHint;
-        else hintEl.textContent = baseHint;
+        hintEl.textContent = emailOk ? readyHint : baseHint;
       }
     };
 
     function showBlocked() {
-      if (!optedIn()) {
-        setAppError("TICK THE BOX FIRST TO ENABLE " + submitLabel);
-      } else {
-        setAppError("ENTER A VALID EMAIL ADDRESS");
-        try { if (input) input.focus(); } catch (error) { /* ignore */ }
-      }
+      setAppError("ENTER A VALID EMAIL ADDRESS");
+      try { if (input) input.focus(); } catch (error) { /* ignore */ }
     }
 
     /* One submission path for the button, Enter and any implicit form submit.
@@ -977,7 +881,6 @@
         attemptSubmit();
       });
     }
-    if (optin) optin.addEventListener("change", () => { setAppError(""); refresh(); });
     if (cancelBtn) cancelBtn.addEventListener("click", () => closeAppGate());
 
     /* The dead button takes no clicks, so a press on the action row answers
@@ -1003,10 +906,6 @@
         if (!isEmailAddress(email)) {
           setAppError("ENTER A VALID EMAIL ADDRESS");
           try { if (input) input.focus(); } catch (error) { /* ignore */ }
-          return;
-        }
-        if (!optin || !optin.checked) {
-          showBlocked();
           return;
         }
         setAppError("");

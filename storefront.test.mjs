@@ -572,7 +572,7 @@ test('the TOOLS category shows the plug-in and MANAGER with live downloads and t
     return {
       present: Boolean(node),
       title: node && node.querySelector('#app-gate-title')?.textContent,
-      consent: node && node.querySelector('#app-gate-optin')?.checked,
+      hasOptin: Boolean(node && node.querySelector('#app-gate-optin')),
       sendDisabled: node && node.querySelector('[data-app-send]')?.disabled,
       busy: document.querySelector('[data-studio-build="macArm64"]').classList.contains('is-downloading'),
       overflow: document.documentElement.scrollWidth - window.innerWidth,
@@ -580,43 +580,14 @@ test('the TOOLS category shows the plug-in and MANAGER with live downloads and t
   });
   assert.equal(gate.present, true, 'a build row opens the app download gate');
   assert.equal(gate.title, 'UNLOCK YOUR APP DOWNLOAD', 'the gate names the app download');
-  assert.equal(gate.consent, false, 'the consent box starts unticked');
+  assert.equal(gate.hasOptin, false, 'the gate asks for no marketing opt-in');
   assert.equal(gate.sendDisabled, true, 'the send control waits for a valid address');
   assert.equal(gate.busy, false, 'no file moves before the gate is passed');
   assert.equal(gate.overflow, 0, 'the open gate never widens the page');
 
-  // The address alone is not enough: the send control stays dark and dead.
+  // A valid address alone arms the send control: there is no consent checkbox.
   await page.locator('#app-gate-email').fill('fan@example.com');
   await page.waitForTimeout(60);
-  const lockedSend = await page.evaluate(() => {
-    const btn = document.querySelector('[data-app-send]');
-    return {
-      disabled: btn.disabled,
-      background: getComputedStyle(btn).backgroundColor,
-      cursor: getComputedStyle(btn).cursor,
-      hint: document.querySelector('#app-gate-hint')?.textContent,
-    };
-  });
-  assert.equal(lockedSend.disabled, true, 'the send control waits for the consent box');
-  assert.equal(lockedSend.background, 'rgb(10, 10, 10)', 'a blocked send stays non-white');
-  assert.equal(lockedSend.cursor, 'not-allowed', 'a blocked send reads as dead');
-  assert.match(lockedSend.hint, /TICK THE BOX TO ENABLE (SEND CODE|CONTINUE)/, 'the hint names the missing consent');
-
-  await page.locator('#app-gate-email').press('Enter');
-  await page.waitForTimeout(80);
-  const blocked = await page.evaluate(() => ({
-    visible: !document.querySelector('#app-gate-error')?.hidden,
-    error: document.querySelector('#app-gate-error')?.textContent,
-    disabled: document.querySelector('[data-app-send]').disabled,
-    busy: document.querySelector('[data-studio-build="macArm64"]').classList.contains('is-downloading'),
-  }));
-  assert.equal(blocked.visible, true, 'an unticked consent box shows a prompt');
-  assert.match(blocked.error, /TICK THE BOX/, 'the prompt asks for the consent confirmation');
-  assert.equal(blocked.disabled, true, 'a refused submit leaves the control dead');
-  assert.equal(blocked.busy, false, 'an unticked consent box blocks the download');
-
-  await page.locator('#app-gate-optin').check();
-  await page.waitForTimeout(260);
   const liveSend = await page.evaluate(() => {
     const btn = document.querySelector('[data-app-send]');
     return {
@@ -625,7 +596,7 @@ test('the TOOLS category shows the plug-in and MANAGER with live downloads and t
       hint: document.querySelector('#app-gate-hint')?.textContent,
     };
   });
-  assert.equal(liveSend.disabled, false, 'ticking the box frees the send control');
+  assert.equal(liveSend.disabled, false, 'a valid address frees the send control');
   assert.equal(liveSend.background, 'rgb(255, 255, 255)', 'the live send wears the white style');
   assert.match(liveSend.hint, /PRESS (SEND CODE|CONTINUE)/, 'the hint points at the live action');
 
@@ -779,7 +750,6 @@ test('the TOOLS category shows the plug-in and MANAGER with live downloads and t
   await reducedPage.waitForTimeout(120);
   await reducedPage.locator('[data-studio-build="macArm64"]').click();
   await reducedPage.locator('#app-gate-email').fill('fan@example.com');
-  await reducedPage.locator('#app-gate-optin').check();
   await reducedPage.locator('[data-app-send]').click();
   await reducedPage.waitForTimeout(140);
   const reducedMark = await reducedPage.evaluate(() => {
@@ -887,8 +857,8 @@ test('the app gate verifies the code and records the subscriber in Supabase', as
       user: { email: 'fan@example.com', email_confirmed_at: '2026-12-13T00:00:00Z' },
     }),
   }));
-  // The app gate writes the opt-in straight to `drop_subscribers` through the
-  // RPC, so the suite records that request instead of a Formspree submission.
+  // Email is OTP-only now: the app gate must make no subscriber write. Record
+  // every RPC so the test can prove only anonymous analytics left the page.
   await page.route('https://verify.test/rest/v1/rpc/**', (route) => {
     if (route.request().method() === 'POST') {
       try { posts.push({ url: route.request().url(), body: JSON.parse(route.request().postData() || '{}') }); }
@@ -907,7 +877,6 @@ test('the app gate verifies the code and records the subscriber in Supabase', as
   await page.locator('[data-studio-build="macArm64"]').click();
   await page.waitForTimeout(80);
   await page.locator('#app-gate-email').fill('fan@example.com');
-  await page.locator('#app-gate-optin').check();
   // Enter on a live field advances the flow; it must never answer a valid
   // address with a refusal.
   await page.locator('#app-gate-email').press('Enter');
@@ -975,34 +944,18 @@ test('the app gate verifies the code and records the subscriber in Supabase', as
     'a verified code closes the gate');
   assert.equal(await page.evaluate(() => document.querySelector('[data-studio-build="macArm64"]').classList.contains('is-downloading')), true,
     'the verified download starts');
-  const subscriberPosts = posts.filter((post) => /subscribe_drop_subscriber|record_subscriber_interest/.test(post.url));
+  const subscriberPosts = posts.filter((post) => /subscribe_drop_subscriber|record_subscriber_interest|drop_subscribers/.test(post.url));
   const analyticsPosts = posts.filter((post) => /track_site_event/.test(post.url));
-  assert.equal(subscriberPosts.length, 2, 'the verified address reaches the subscriber register and gets its interest event');
+  assert.equal(subscriberPosts.length, 0, 'the verified address writes no subscriber row or interest');
   assert.ok(analyticsPosts.length >= 2, 'the build click and gate open record anonymous analytics');
+  assert.equal(analyticsPosts.length, posts.length, 'only anonymous analytics left the page');
   for (const post of analyticsPosts) {
     assert.equal(post.body.p_email, undefined, 'analytics carries no email');
     assert.doesNotMatch(JSON.stringify(post.body), /@/, 'analytics carries no address');
   }
   assert.ok(analyticsPosts.some((post) => post.body.p_event === 'button_click'), 'the build row click is counted');
   assert.ok(analyticsPosts.some((post) => post.body.p_event === 'modal_open'), 'the gate open is counted');
-  assert.match(subscriberPosts[0].url, /\/rest\/v1\/rpc\/subscribe_drop_subscriber$/, 'the write goes through the atomic subscribe RPC');
-  assert.match(subscriberPosts[1].url, /\/rest\/v1\/rpc\/record_subscriber_interest$/, 'the interest log follows the subscriber write');
-  assert.equal(subscriberPosts[1].body.p_email, 'fan@example.com');
-  assert.equal(subscriberPosts[1].body.p_interest_type, 'app_download', 'the MANAGER download is an app_download interest');
-  assert.equal(subscriberPosts[1].body.p_item_slug, 'kyrolll-manager', 'the app itself is the targeted item');
-  assert.equal(subscriberPosts[1].body.p_source, 'manager', 'the interest source names the manager gate');
-  assert.equal(subscriberPosts[1].body.p_category, 'app_and_drops', 'the MANAGER download sits in app_and_drops');
-  assert.equal(subscriberPosts[1].body.p_event_type, 'download', 'the MANAGER download is a download event');
-  assert.equal(subscriberPosts[0].body.p_email, 'fan@example.com', 'the verified address is recorded, lower-cased');
-  assert.equal(subscriberPosts[0].body.p_source, 'app', 'the MANAGER gate is recorded as an app opt-in');
-  assert.equal(subscriberPosts[0].body.p_opted_in, true, 'the explicit opt-in is recorded');
-  assert.equal(subscriberPosts[0].body.p_verified, true, 'the verified state travels with it');
-  assert.equal(subscriberPosts[0].body.p_section, 'STUDIO TOOLS', 'the opt-in names the store section it came from');
-  assert.equal(subscriberPosts[0].body.p_item_id, 'macArm64', 'the released build is the item');
-  assert.match(subscriberPosts[0].body.p_item_title, /MANAGER/, 'the item title names the product');
-  assert.equal(subscriberPosts[0].body.p_metadata.surface, 'app gate', 'the flow records where it happened');
-  assert.equal(subscriberPosts[0].body.p_metadata.build.key, 'macArm64', 'the build context travels with the address');
-  assert.equal(formspreePosts.length, 0, 'an app opt-in is never submitted to Formspree any more');
+  assert.equal(formspreePosts.length, 0, 'the app gate posts nothing to Formspree');
 
   for (const failure of errors) assert.fail(`page error: ${failure}`);
   await context.close();
@@ -1092,7 +1045,6 @@ test('the tools catalog adopts a newer GitHub release without a site edit', asyn
   await page.locator('[data-studio-build="win"]').click();
   await page.waitForTimeout(80);
   await page.locator('#app-gate-email').fill('fan@example.com');
-  await page.locator('#app-gate-optin').check();
   await page.locator('[data-app-send]').click();
   await page.waitForTimeout(400);
   const target = await page.evaluate(() => document.querySelector('.studio-dl-frame')?.getAttribute('src'));
@@ -1269,12 +1221,12 @@ test('kyrolll MELTDOWN lives in TOOLS, locked until the countdown lands', async 
     kicker: document.querySelector('.app-gate .gate-panel__kicker')?.textContent.trim(),
     kickerLogo: document.querySelector('.app-gate .gate-panel__kicker .brand-logo__flower')?.getAttribute('src'),
     title: document.querySelector('#app-gate-title')?.textContent,
-    consent: document.querySelector('#app-gate-optin')?.checked,
+    hasOptin: Boolean(document.querySelector('#app-gate-optin')),
   }));
   assert.match(gate.kicker, /MELTDOWN/, 'the gate kicker names the release beside the logo');
   assert.match(gate.kickerLogo, /assets\/kyrolll-logo\.png/, 'the gate wears the real brand logo component');
   assert.equal(gate.title, 'UNLOCK YOUR PLUGIN DOWNLOAD');
-  assert.equal(gate.consent, false, 'the gate starts with explicit consent unticked');
+  assert.equal(gate.hasOptin, false, 'the gate asks for no marketing opt-in');
 
   for (const failure of errors) assert.fail(`page error: ${failure}`);
   await context.close();
@@ -1839,7 +1791,7 @@ test('a package opens the real gate, and the preview plays', async () => {
       inRow: !!(row && row.classList.contains('is-selected')),
       rowHost: !!(row && row.querySelector('[data-gate-host]') === host),
       email: document.querySelector('#gate-email').value,
-      optin: document.querySelector('#gate-optin').checked,
+      hasOptin: Boolean(document.querySelector('#gate-optin')),
       /* The gate is part of the sheet, not a window over it: no backdrop, no
          dialog role, no fixed overlay, no page lock. */
       insideFocus: host.contains(panel),
@@ -1853,7 +1805,7 @@ test('a package opens the real gate, and the preview plays', async () => {
     };
   });
   assert.equal(gate.email, '', 'the gate always starts empty');
-  assert.equal(gate.optin, true, 'the opt-in is part of the gate');
+  assert.equal(gate.hasOptin, false, 'the gate asks for no marketing opt-in');
   assert(gate.tiers >= 0, 'the gate renders');
   assert.equal(gate.insideFocus, true, 'the gate expands inside the focus sheet, not over it');
   assert.equal(gate.inRow, true, 'the gate expands in the exact package row that was chosen');

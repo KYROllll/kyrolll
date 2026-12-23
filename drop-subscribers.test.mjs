@@ -11,7 +11,6 @@ import vm from "node:vm";
 import {
   CATEGORIES,
   INTEREST_TYPES,
-  RESEND_BATCH_MAX,
   buildAnnouncement,
   chunk,
   dedupeEmails,
@@ -262,28 +261,26 @@ test("the bridge never writes without consent and never throws", async () => {
     "no source means the beat gate");
 });
 
-test("both storefront gates write their opt-in to the register, not Formspree", () => {
+test("both storefront gates collect no subscriber opt-in and write no subscriber row", () => {
   const downloads = read("./downloads.js");
   const studio = read("./studio.js");
   const index = read("./index.html");
   const download = read("./download.html");
 
-  assert.match(downloads, /saveDropSubscriber\(email, "beat", optin, true, beatSubscriberContext\(beat, pack, serial\)\)/,
-    "the beat gate records a beat opt-in with its context");
-  assert.match(downloads, /KYROlll_SUBSCRIBERS/, "the beat gate uses the shared bridge");
-  assert.match(downloads, /section: "FREE BEATS"/, "the beat opt-in names its section");
-  assert.match(downloads, /itemId: beat && beat\.id[\s\S]*?itemTitle: beat && beat\.title/, "the beat is the item");
-  assert.match(downloads, /surface: "beat gate"/, "the flow is recorded in metadata");
-  assert.match(studio, /recordAppSubscriber/, "the MANAGER gate records its own opt-in");
-  assert.match(studio, /section: "STUDIO TOOLS"/, "the MANAGER opt-in names its section");
-  assert.match(studio, /product: "kyrolll MANAGER"[\s\S]*?build: \{ key: key, file: file/, "the released build is the item context");
-  assert.match(studio, /\/plugin\/i\.test\(String\(key \|\| ""\)\) \? "plugin" : "app"/,
-    "a plug-in build is tagged as such");
+  assert.doesNotMatch(downloads, /saveDropSubscriber|beatSubscriberContext|KYROlll_SUBSCRIBERS|drop_subscribers/,
+    "the beat gate writes nothing to the subscriber register");
+  assert.doesNotMatch(downloads, /gate-optin|EMAIL ME FUTURE BEAT DROPS/, "the beat gate asks for no marketing opt-in");
+  assert.doesNotMatch(studio, /recordAppSubscriber|appSubscriberContext|KYROlll_SUBSCRIBERS|drop_subscribers/,
+    "the MANAGER gate writes nothing to the subscriber register");
+  assert.doesNotMatch(studio, /app-gate-optin|EMAIL ME WHEN NEW PLUG-INS AND APP BUILDS RELEASE/,
+    "the MANAGER gate asks for no marketing opt-in");
+  assert.match(studio, /requestOtp\(/, "the app gate keeps the 6-digit verification code");
+  assert.match(downloads, /requestOtp\(/, "the beat gate keeps the 6-digit verification code");
   assert.doesNotMatch(studio, /appFormspreeEndpoint|APP_FORMSPREE_ENDPOINT/, "the app gate no longer posts to Formspree");
   assert.doesNotMatch(read("./catalog.js"), /appFormspreeEndpoint/, "the retired app form is gone from the catalog");
 
   for (const page of [index, download]) {
-    assert.match(page, /<script src="supabase-subscribers\.js\?v=\d+"><\/script>/, "the bridge ships on every gated page");
+    assert.match(page, /<script src="supabase-subscribers\.js\?v=\d+"><\/script>/, "the shared bridge still ships for the support ticket");
   }
 });
 
@@ -316,12 +313,16 @@ test("announcement addresses are normalised and de-duplicated", () => {
   assert.equal(maskEmail("Fan@Example.com"), "f***@example.com");
 });
 
-test("announcements batch the way Resend expects", () => {
+test("the retired announcement script keeps only offline helpers and no send path", () => {
+  const source = read("./scripts/send-drop-announcement.mjs");
+  assert.doesNotMatch(source, /api\.resend\.com|RESEND_BATCH_URL|RESEND_API_KEY|export async function sendAnnouncement/,
+    "the Resend batch send path is gone");
+  assert.match(source, /Marketing broadcasts are disabled\. Email is used only for verification\/auth codes \(OTP\)\./,
+    "the CLI guard stays OTP-only");
   const emails = Array.from({ length: 250 }, (_, i) => `fan${i}@list.io`);
   const batches = chunk(emails, 100);
   assert.deepEqual(batches.map((batch) => batch.length), [100, 100, 50]);
-  assert.equal(RESEND_BATCH_MAX, 100, "batches never exceed the provider limit");
-  assert.equal(chunk(emails, 1000)[0].length, 250, "an oversized request is clamped by the sender, not the chunker");
+  assert.equal(chunk(emails, 1000)[0].length, 250, "an oversized request is not split by the chunker");
 });
 
 test("the announcement payload names the drop type, escapes copy and points at the drop", () => {
@@ -422,17 +423,15 @@ test("--test-email sends or previews only to that address without reading the li
   assert.equal(reads.length, 0, "a test send never reads the subscriber list");
   assert.equal(sends.length, 0, "dry run sends nothing");
 
-  const live = await runAnnouncement({
+  await assert.rejects(() => runAnnouncement({
     subject: "TEST DROP", type: "beat", category: "beats",
     summary: "A test send.", url: "https://www.kyrolll.store/",
     testEmail: "Tester@Example.com", dryRun: false, fetchImpl, log: () => {},
     supabaseUrl: "https://store.supabase.co", serviceKey: "service-key",
     apiKey: "resend-key", from: "kyrolll <drops@kyrolll.store>",
-  });
+  }), /marketing broadcasts are disabled/i, "a live broadcast refuses to send");
   assert.equal(reads.length, 0, "the audience is still never touched");
-  assert.equal(live.sent, 1);
-  assert.equal(sends.length, 1);
-  assert.deepEqual(sends[0].body.map((message) => message.to), [["tester@example.com"]]);
+  assert.equal(sends.length, 0, "no request leaves the announced path");
 });
 
 test("a dry run reads the list, de-duplicates it and sends nothing", async () => {
@@ -458,37 +457,19 @@ test("a dry run reads the list, de-duplicates it and sends nothing", async () =>
   assert.ok(lines.some((line) => /t\.\*\*\*|f\*\*\*@example\.com/.test(line)), "samples are masked in the log");
 });
 
-test("a real run sends every opted-in address in batches and reports a refused batch", async () => {
-  const reads = [];
-  const sends = [];
-  const rows = Array.from({ length: 120 }, (_, i) => ({ email: `fan${i}@list.io` }));
+test("a live run refuses to broadcast and makes no network request", async () => {
+  const calls = [];
   const fetchImpl = (url, options = {}) => {
-    if (!options.method || options.method === "GET") {
-      reads.push(String(url));
-      return Promise.resolve(jsonResponse(rows));
-    }
-    const body = JSON.parse(options.body);
-    sends.push({ url: String(url), recipients: body.map((message) => message.to[0]), body });
-    if (sends.length === 2) return Promise.resolve(jsonResponse("server error", 500));
-    return Promise.resolve(jsonResponse({ data: [] }));
+    calls.push({ url: String(url), method: options.method || "GET" });
+    return Promise.resolve(jsonResponse([]));
   };
-  const result = await runAnnouncement({
+  await assert.rejects(() => runAnnouncement({
     subject: "NEW DROP", type: "beat", summary: "It is live.", url: "https://www.kyrolll.store/",
     supabaseUrl: "https://store.supabase.co", serviceKey: "service-key",
     apiKey: "resend-key", from: "kyrolll <drops@kyrolll.store>", batchSize: 50,
     dryRun: false, fetchImpl, log: () => {},
-  });
-
-  assert.equal(reads.length, 1);
-  assert.deepEqual(sends.map((send) => send.recipients.length), [50, 50, 20]);
-  assert.ok(sends.every((send) => send.url === "https://api.resend.com/emails/batch"));
-  assert.equal(sends[0].body[0].from, "kyrolll <drops@kyrolll.store>");
-  assert.equal(sends[0].body[0].subject, "NEW DROP");
-  assert.equal(new Set(sends.flatMap((send) => send.recipients)).size, 120, "each address is mailed once");
-  assert.equal(result.sent, 70, "accepted batches are counted, the refused one is not");
-  assert.equal(result.failures.length, 1);
-  assert.equal(result.failures[0].status, 500);
-  assert.match(result.failures[0].error, /server error/, "the provider's answer is kept for the report");
+  }), /marketing broadcasts are disabled/i);
+  assert.equal(calls.length, 0, "the retired path reads nothing and sends nothing");
 });
 
 
@@ -687,8 +668,8 @@ test("the storefront records distinct interests for beats, plugin drops and app 
   const downloads = read("./downloads.js");
   const html = read("./index.html");
 
-  assert.match(downloads, /interest: \{\s*type: "beat",\s*slug: \(beat && \(beat\.slug \|\| beat\.id\)\) \|\| "",/, "a beat gate logs the beat interest");
-  assert.match(downloads, /source: "web",\s*category: "beats",\s*eventType: "download"/, "a beat gate logs a beats download");
+  assert.doesNotMatch(downloads, /saveDropSubscriber|beatSubscriberContext|KYROlll_SUBSCRIBERS/, "a beat gate writes no subscriber row or interest");
+  assert.doesNotMatch(studio, /recordAppSubscriber|appSubscriberContext|KYROlll_SUBSCRIBERS|interest: context\.interest/, "the app gate writes no subscriber row or interest");
 
   assert.match(studio, /function dropNotifyMeta\(\)/, "the MELTDOWN drop has its own notify meta");
   assert.doesNotMatch(studio, /function pluginUpdateNotifyMeta\(\)/, "the SOUL update notify meta is gone");
@@ -705,8 +686,7 @@ test("the storefront records distinct interests for beats, plugin drops and app 
   assert.match(studio, /trackEvent\("ics_download"/, "the drop .ics hand-over logs an anonymous download event");
   assert.match(studio, /trackEvent\("plugin_action"/, "MELTDOWN build actions are counted");
   assert.match(studio, /trackEvent\("button_click"/, "studio button clicks are counted");
-  assert.match(studio, /type: "app_download",\s*slug: "kyrolll-manager",\s*name: "kyrolll MANAGER",\s*source: "manager",\s*category: "app_and_drops",\s*eventType: "download"/);
-  assert.match(studio, /interest: context\.interest/, "the app gate sends its interest with the subscriber save");
+
   assert.match(html, /data-meltdown-builds-toggle[^>]*data-meltdown-notify[^>]*>[\s\S]*RELEASE PASS \(\.ICS\)/, "MELTDOWN carries one clean calendar CTA");
   assert.doesNotMatch(html, /EMAIL ME TOO|notify-gate-email/, "the tools markup asks for no marketing email");
   assert.doesNotMatch(html, /data-meltdown-calendar/, "the calendar action lives inside the pass modal, not inline");
