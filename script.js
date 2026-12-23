@@ -4,19 +4,18 @@ const CATALOG = window.KYROlll_CATALOG || [];
 
 const $ = (id) => document.getElementById(id);
 
-/* The head belongs to the record the URL actually opened. A direct `?beat=`
-   link gets that beat's title, description and canonical; the archive home and
-   its tool/art/focus views are rewritten by storefront.js instead, so the two
-   renderers never fight over the same head. */
+/* The head belongs to the record the URL actually opened. The legacy beat
+   detail renderer is retired, and storefront.js owns every beat, focus, view
+   and archive head, so this renderer never fights it for the same tags. */
 function paintSeo(beat, detail, params) {
   const seo = window.KYROlll_SEO;
-  if (!seo) return;
+  if (!seo || window.KYROlll_LEGACY_BEAT) return;
   if (detail) {
     if (beat) seo.beat(beat);
     else seo.notFound();
     return;
   }
-  if (!params.has("view") && !params.has("focus") && !params.has("artwork")) seo.home();
+  if (!params.has("view") && !params.has("focus") && !params.has("artwork") && !params.has("beat")) seo.home();
 }
 
 const attr = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
@@ -399,17 +398,10 @@ function buildGrid() {
   if (window.KYROlll_DOWNLOADS) window.KYROlll_DOWNLOADS.closeMenu();
   lockGridDeck();
   const params = new URLSearchParams(location.search);
-  const id = params.get("beat");
-  const detail = id !== null;
-  /* Resolve the route through the shared helper so an old live link works too:
-     GREEN FLESH shipped for a while as `?beat=steam`, and that value lives on
-     as an alias. A plain id/slug match stays as the fallback. */
-  const routed = detail && window.KYROlll_HELPERS && window.KYROlll_HELPERS.beatById
-    ? window.KYROlll_HELPERS.beatById(id)
-    : null;
-  const list = detail
-    ? (routed ? [routed] : CATALOG.filter((beat) => beat.id === id || beat.slug === id))
-    : [...CATALOG].sort(byNewest);
+  /* The legacy ?beat= route is unified into the storefront focus view, so this
+     renderer only maintains the hidden legacy home grid. */
+  const detail = false;
+  const list = [...CATALOG].sort(byNewest);
   const nextCards = document.createDocumentFragment();
   document.documentElement.classList.toggle("beat-page", detail);
   grid.classList.toggle("grid--detail", detail);
@@ -447,7 +439,7 @@ function buildGrid() {
       card.className = "catalog-tile" + (locked
         ? " catalog-tile--exclusive-locked" + (owned ? " catalog-tile--exclusive-owned" : "")
         : pending ? " catalog-tile--pending" : "");
-      card.innerHTML = `<a class="catalog-tile__link" href="index.html?beat=${encodeURIComponent(beat.id)}" aria-label="View ${attr(beat.title)}">
+      card.innerHTML = `<a class="catalog-tile__link" href="index.html?focus=${encodeURIComponent(beat.slug || beat.id)}" aria-label="View ${attr(beat.title)}">
         <span class="catalog-tile__art"><img src="${attr(beat.img)}" alt="" width="1024" height="1024" loading="lazy" decoding="async"></span>
         <span class="catalog-tile__title">${beat.title}</span>
       </a>
@@ -567,13 +559,12 @@ function handleDeepHash() {
   const id = beatFromAnchor(location.hash);
   if (id && CATALOG.some((beat) => beat.id === id)) {
     unlockScroll();
-    location.replace(`index.html?beat=${encodeURIComponent(id)}`);
+    location.replace(`index.html?focus=${encodeURIComponent(id)}`);
   }
 }
 
 function rebuildCatalog() {
-  const params = new URLSearchParams(location.search);
-  const isHome = !params.has("beat");
+  const isHome = true;
   if (isHome) {
     unlockScroll();
     /* The 3D room's bundle is only fetched for the home route (see
@@ -614,9 +605,6 @@ window.addEventListener("DOMContentLoaded", () => {
     console.error("Catalog init error:", err);
     buildGrid();
   }
-});
-window.addEventListener("load", () => {
-  if (new URLSearchParams(location.search).has("beat")) landOnBeatDetail();
 });
 window.addEventListener("hashchange", handleDeepHash);
 window.addEventListener("popstate", () => {

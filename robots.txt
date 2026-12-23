@@ -1,7 +1,8 @@
 # kyrolll — https://www.kyrolll.store/
 # Every public storefront page is free to crawl. The download page carries its
 # own `noindex` (and is intentionally left crawlable so that tag is seen) and is
-# not listed in the sitemap. `?focus=` views canonicalise back to `?beat=`.
+# not listed in the sitemap. Legacy `?beat=` links stay crawlable so their
+# `noindex, follow` tag is seen; they route to the current `?focus=` view.
 
 User-agent: *
 Allow: /

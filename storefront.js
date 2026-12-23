@@ -16,8 +16,8 @@
  * first registered piece brings the gallery and the live nav link back by
  * itself.
  *
- * Both views are home-only. A direct `?beat=` link still renders the full beat
- * card through script.js, untouched.
+ * Both views are home-only. The legacy `?beat=` route is an alias for the
+ * current `?focus=` view and is replaced in place with noindex, follow.
  */
 (function () {
   "use strict";
@@ -40,7 +40,8 @@
   if (!grid || !focus) return;
 
   const params = new URLSearchParams(location.search);
-  if (params.has("beat")) return;
+  const legacyRoute = params.has("beat");
+  const legacyBeatId = legacyRoute ? params.get("beat") : null;
 
   const newest = [...CATALOG].sort((a, b) => CATALOG.indexOf(b) - CATALOG.indexOf(a));
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -54,6 +55,7 @@
     releaseTimer: 0,
     releaseTimeout: 0,
     releaseBusy: false,
+    legacyRoute,
     audio: focus.querySelector("[data-yx-audio]"),
     player: focus.querySelector("[data-yx-player]"),
     playerLock: focus.querySelector("[data-yx-player-lock]"),
@@ -105,15 +107,16 @@
   }
 
   /* The sheet, the tools view and the gallery each have their own head copy.
-     The beat/artwork sheets canonicalise back to their full `?beat=` page, so a
-     search result points at the record rather than the transient zoom. */
+     A focused record canonicalises to its current `?focus=` URL; a page entered
+     through a legacy `?beat=` link stays noindex, follow. */
   function paintSeo() {
     if (!SEO) return;
-    if (state.beat) { SEO.beat(state.beat); return; }
+    const legacy = { legacy: state.legacyRoute };
+    if (state.beat) { SEO.beat(state.beat, legacy); return; }
     if (state.art) { SEO.artwork(state.art); return; }
     if (state.view === "tools") { SEO.tools(); return; }
     if (state.view === "art") { SEO.artworkView(); return; }
-    SEO.home();
+    SEO.home(legacy);
   }
 
   const esc = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (char) => ({
@@ -497,8 +500,9 @@
       const url = new URL(location.href);
       url.searchParams.delete("view");
       url.searchParams.delete("artwork");
-      url.searchParams.set("focus", id);
-      history.pushState({ focus: id, view: "beat" }, "", url.pathname + url.search);
+      url.searchParams.set("focus", beat.slug || beat.id);
+      history.pushState({ focus: beat.slug || beat.id, view: "beat" }, "", url.pathname + url.search);
+      state.legacyRoute = false;
     }
     showFocus(beat, "beat");
   }
@@ -514,6 +518,7 @@
       url.searchParams.set("artwork", piece.id);
       url.searchParams.delete("focus");
       history.pushState({ focus: piece.id, view: "art" }, "", url.pathname + url.search);
+      state.legacyRoute = false;
     }
     showFocus(piece, "art");
   }
@@ -539,6 +544,7 @@
       if (kind === "art") url.searchParams.delete("artwork");
       else url.searchParams.delete("focus");
       history.replaceState({ view: state.view }, "", url.pathname + url.search);
+      state.legacyRoute = false;
     }
     paintSeo();
 
@@ -688,12 +694,14 @@
         url.searchParams.delete("focus");
       }
       history.pushState({ view: next }, "", url.pathname + url.search);
+      state.legacyRoute = false;
     }
     paintSeo();
     if (scroll !== false) window.scrollTo(0, 0);
   }
 
   function syncFromUrl() {
+    state.legacyRoute = false;
     const query = new URLSearchParams(location.search);
     const artId = query.get("artwork");
     const inArt = Boolean(artId) || query.get("view") === "artwork";
@@ -1033,16 +1041,42 @@
 
   renderGrid();
   renderArtGrid();
-  const startInArt = params.get("view") === "artwork" || params.has("artwork");
-  const rawStartView = params.get("view");
-  const startInTools = !startInArt && (rawStartView === "tools" || rawStartView === "releases" || rawStartView === "release" || rawStartView === "plugin-drop");
+
+  /* The legacy ?beat= route is folded into the current focus view. The URL is
+     replaced in place with the canonical ?focus=<slug>, or / when the value
+     does not resolve, while the page stays noindex, follow for this visit. */
+  let legacyBeat = null;
+  if (state.legacyRoute) {
+    const routed = legacyBeatId && HELPERS.beatById ? HELPERS.beatById(legacyBeatId) : null;
+    legacyBeat = routed
+      ? newest.find((item) => item.id === routed.id)
+      : newest.find((item) => item.id === legacyBeatId || item.slug === legacyBeatId);
+    const url = new URL(location.href);
+    url.pathname = "/";
+    url.searchParams.delete("beat");
+    url.searchParams.delete("view");
+    url.searchParams.delete("artwork");
+    if (legacyBeat) {
+      url.searchParams.set("focus", legacyBeat.slug || legacyBeat.id);
+      history.replaceState({ focus: legacyBeat.slug || legacyBeat.id, view: "beat", legacy: true }, "", url.pathname + url.search);
+    } else {
+      url.searchParams.delete("focus");
+      history.replaceState({ view: "beats", legacy: true }, "", url.pathname + url.search);
+    }
+  }
+
+  const startInArt = !state.legacyRoute && (params.get("view") === "artwork" || params.has("artwork"));
+  const rawStartView = state.legacyRoute ? null : params.get("view");
+  const startInTools = !state.legacyRoute && !startInArt && (rawStartView === "tools" || rawStartView === "releases" || rawStartView === "release" || rawStartView === "plugin-drop");
   setView(startInArt ? "art" : startInTools ? "tools" : "beats", false, false);
   if (startInTools && rawStartView !== "tools") {
     const url = new URL(location.href);
     url.searchParams.set("view", "tools");
     history.replaceState({ view: "tools" }, "", url.pathname + url.search);
   }
-  if (startInArt && params.get("artwork")) openArtwork(params.get("artwork"), false);
+  if (state.legacyRoute) {
+    if (legacyBeat) openItem(legacyBeat.slug || legacyBeat.id, false);
+  } else if (startInArt && params.get("artwork")) openArtwork(params.get("artwork"), false);
   else if (!startInArt && !startInTools && params.get("focus")) openItem(params.get("focus"), false);
 
   // Exposed for the smoke check and for the room's old callers, without making

@@ -4,7 +4,7 @@
 // a compact grid and the category menu, a fixed spinning flower in the header,
 // an in-place zoom focus sheet carrying the preview player and the three free
 // packages wired into the real email + license gate, and no sideways scroll on
-// a phone. A direct `?beat=` link still renders the detailed beat card.
+// a phone. A legacy `?beat=` link folds into the same focus view.
 import assert from 'node:assert/strict';
 import test, { after, before } from 'node:test';
 import { chromium } from '@playwright/test';
@@ -1341,44 +1341,52 @@ test('a scheduled drop counts down and unlocks in place the second its clock lan
   await page.waitForSelector('.gate-panel');
   assert.equal(await page.locator('#gate-email').inputValue(), '', 'the unlocked control opens the real gate');
 
-  /* The detailed beat card is the other surface that carries the drop: it shows
-     the same countdown with an inert LOCKED control, then rebuilds into the live
-     player and DOWNLOAD FREE trigger with no reload. */
+  /* The legacy ?beat= link folds into the same focused record: it replaces the
+     URL with ?focus=<slug>, stays noindex, follow, and unlocks in place. */
   const detail = await context.newPage();
   detail.on('pageerror', (error) => errors.push(error.message));
   await detail.goto(`${base}/?beat=beat-0009&now=${encodeURIComponent(before)}`, { waitUntil: 'domcontentloaded' });
-  await detail.waitForFunction(() => /BEAT 0009/.test(document.querySelector('.beat-detail__title')?.innerText || ''));
+  await detail.waitForFunction(() => !document.querySelector('#yx-focus').hidden);
+  await detail.waitForFunction(() => /BEAT 0009/.test(document.querySelector('[data-yx-focus-title]')?.textContent || ''));
   const locked = await detail.evaluate(() => ({
-    drop: document.querySelectorAll('.drop-countdown').length,
-    countdown: document.querySelector('.drop-countdown__time')?.textContent || '',
-    lockedButton: document.querySelectorAll('[data-release-pending="true"][disabled]').length,
-    trigger: document.querySelectorAll('.beat-detail [data-download-trigger]').length,
-    player: document.querySelectorAll('.beat-detail .beat-preview').length,
+    search: location.search,
+    robots: document.querySelector('meta[name="robots"]')?.getAttribute('content'),
+    canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href'),
+    beatPage: document.documentElement.classList.contains('beat-page'),
+    legacyDetail: document.querySelectorAll('.beat-detail').length,
+    main: getComputedStyle(document.querySelector('main')).display,
+    status: document.querySelector('.yx-focus__status').innerText.replace(/\s+/g, ' ').trim(),
+    countdown: document.querySelector('[data-focus-countdown]')?.textContent || '',
+    packs: document.querySelectorAll('#yx-focus [data-yx-pack]').length,
+    playerHidden: document.querySelector('[data-yx-player]').hidden,
+    playDisabled: document.querySelector('[data-yx-play]').disabled,
   }));
-  assert.equal(locked.drop, 1, 'the detailed card carries the drop countdown');
-  assert.match(locked.countdown, /^\d\d:\d\d:\d\d$/, 'the detailed countdown is live');
-  assert.equal(locked.lockedButton, 1, 'the detailed card shows the inert LOCKED control');
-  assert.equal(locked.trigger, 0, 'no download trigger exists before the drop');
-  assert.equal(locked.player, 0, 'the player is withheld before the drop');
+  assert.match(locked.search, /focus=beat-0009/, 'the legacy URL is replaced with the focus URL');
+  assert.doesNotMatch(locked.search, /[?&]beat=/, 'the legacy beat parameter is removed from the address');
+  assert.equal(locked.robots, 'noindex, follow', 'the legacy entry stays noindex, follow');
+  assert.equal(locked.canonical, 'https://www.kyrolll.store/?focus=beat-0009', 'the legacy entry canonicalises to the focus URL');
+  assert.equal(locked.beatPage, false, 'no legacy beat page class is set');
+  assert.equal(locked.legacyDetail, 0, 'no legacy beat detail card is rendered');
+  assert.equal(locked.main, 'none', 'the retired document stays hidden');
+  assert.match(locked.status, /DROPPING SOON/, 'the focused record carries the drop countdown');
+  assert.match(locked.countdown, /^\d\d:\d\d:\d\d$/, 'the focused countdown is live');
+  assert.equal(locked.packs, 0, 'no package exists before the drop');
+  assert.equal(locked.playerHidden, true, 'the player is withheld before the drop');
+  assert.equal(locked.playDisabled, true, 'the play control is locked before the drop');
 
-  await detail.waitForFunction(() => {
-    const trigger = document.querySelector('.beat-detail [data-download-trigger]');
-    return trigger && !trigger.disabled;
-  }, null, { timeout: 15000 });
+  await detail.waitForFunction(() => document.querySelectorAll('#yx-focus [data-yx-pack]').length > 0, null, { timeout: 15000 });
   const beatLive = await detail.evaluate(() => ({
-    drop: document.querySelectorAll('.drop-countdown').length,
-    trigger: document.querySelectorAll('.beat-detail [data-download-trigger]').length,
-    disabled: document.querySelector('.beat-detail [data-download-trigger]').disabled,
-    label: document.querySelector('.beat-detail [data-download-trigger] .download-trigger__label').textContent,
-    player: document.querySelectorAll('.beat-detail .beat-preview').length,
-    lockedButton: document.querySelectorAll('[data-release-pending="true"]').length,
+    statusHidden: document.querySelector('.yx-focus__status').hidden,
+    packs: document.querySelectorAll('#yx-focus [data-yx-pack]').length,
+    label: document.querySelector('#yx-focus [data-yx-pack] .yx-pack__name')?.textContent || '',
+    playerHidden: document.querySelector('[data-yx-player]').hidden,
+    audioSrc: document.querySelector('[data-yx-audio]').getAttribute('src'),
   }));
-  assert.equal(beatLive.drop, 0, 'the detailed countdown is gone once the clock lands');
-  assert.equal(beatLive.lockedButton, 0, 'the inert LOCKED control is replaced');
-  assert.equal(beatLive.trigger, 1, 'the live download trigger appears automatically');
-  assert.equal(beatLive.disabled, false, 'the download trigger is active, not disabled');
-  assert.equal(beatLive.label, 'DOWNLOAD FREE', 'the active control is the real download trigger');
-  assert.equal(beatLive.player, 1, 'the player is part of the unlocked card');
+  assert.equal(beatLive.statusHidden, true, 'the legacy focused countdown clears once the clock lands');
+  assert.equal(beatLive.packs, 1, 'the live package appears in place after landing');
+  assert.equal(beatLive.label, '100% EXCLUSIVE OWNERSHIP', 'the package is the real exclusive license');
+  assert.equal(beatLive.playerHidden, false, 'the player returns the second the clock lands');
+  assert.match(beatLive.audioSrc, /^assets\/previews\//, 'the unlocked player holds the real preview file');
 
   for (const failure of errors) assert.fail(`page error: ${failure}`);
   await context.close();
@@ -2464,7 +2472,7 @@ test('a claimed record keeps its cover vivid and wears the locked stamp', async 
   await context.close();
 });
 
-test('focus deep links work and a beat link still opens the detailed card', async () => {
+test('focus deep links work and a beat link folds into the focus view', async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   await page.goto(`${base}/?now=${encodeURIComponent(NOW)}&focus=gunna-type`, { waitUntil: 'domcontentloaded' });
@@ -2475,26 +2483,57 @@ test('focus deep links work and a beat link still opens the detailed card', asyn
   const deep = await page.evaluate(() => ({
     title: document.querySelector('[data-yx-focus-title]').textContent,
     home: document.querySelector('.yx-home').classList.contains('is-behind'),
+    search: location.search,
+    canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href'),
+    robots: document.querySelector('meta[name="robots"]')?.getAttribute('content'),
   }));
   assert.equal(deep.title, 'VVS MOTION', 'a focus link lands on its record');
   assert.equal(deep.home, true, 'the archive is out of the way');
+  assert.match(deep.canonical, /\?focus=gunna-type$/, 'the canonical is the current focus URL');
+  assert.match(deep.robots, /^index, follow/, 'a direct focus link stays indexable');
+  assert.doesNotMatch(deep.search, /[?&]beat=/, 'a direct focus link carries no legacy beat parameter');
 
   await page.goto(`${base}/?beat=white-night`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('.beat-detail');
+  await page.waitForFunction(() => !document.querySelector('#yx-focus').hidden);
   const beat = await page.evaluate(() => ({
-    home: getComputedStyle(document.querySelector('.yx-home')).display,
-    detail: !!document.querySelector('.beat-detail'),
-    title: document.querySelector('.beat-detail__title')?.textContent.trim(),
+    homeDisplay: getComputedStyle(document.querySelector('.yx-home')).display,
+    behind: document.querySelector('.yx-home').classList.contains('is-behind'),
+    detail: document.querySelectorAll('.beat-detail').length,
+    beatPage: document.documentElement.classList.contains('beat-page'),
+    title: document.querySelector('[data-yx-focus-title]')?.textContent.trim(),
+    search: location.search,
+    canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href'),
+    robots: document.querySelector('meta[name="robots"]')?.getAttribute('content'),
     canvas: document.querySelectorAll('canvas').length,
     header: !!document.querySelector('.site-header'),
     flower: !!document.querySelector('.site-header__flower img'),
   }));
-  assert.equal(beat.home, 'none', 'the archive is not rendered on a beat route');
-  assert.equal(beat.detail, true, 'a direct beat link keeps the detailed card');
-  assert.match(beat.title, /WHITE NIGHT/, 'the beat card is the requested record');
+  assert.notEqual(beat.homeDisplay, 'none', 'the current archive stays laid out behind the sheet');
+  assert.equal(beat.behind, true, 'the archive is visually behind the focused record');
+  assert.equal(beat.detail, 0, 'the retired beat detail card is gone');
+  assert.equal(beat.beatPage, false, 'the legacy beat page class is never applied');
+  assert.match(beat.title, /WHITE NIGHT/, 'the legacy link opens the requested record');
+  assert.match(beat.search, /focus=white-night/, 'the legacy URL is replaced with the focus URL');
+  assert.doesNotMatch(beat.search, /[?&]beat=/, 'the legacy beat parameter is removed from the address');
+  assert.equal(beat.canonical, 'https://www.kyrolll.store/?focus=white-night', 'the legacy link canonicalises to the focus URL');
+  assert.equal(beat.robots, 'noindex, follow', 'the legacy link stays noindex, follow');
   assert.equal(beat.canvas, 0, 'the falling-petal canvas is gone from every route');
   assert.equal(beat.header, true, 'the category menu remains available');
   assert.equal(beat.flower, true, 'the spinning flower persists across the whole site');
+
+  await page.goto(`${base}/?beat=no-such-beat`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => location.pathname === '/' && !/[?&]beat=/.test(location.search));
+  await page.waitForSelector('#yx-grid .yx-card');
+  const missing = await page.evaluate(() => ({
+    search: location.search,
+    focusHidden: document.querySelector('#yx-focus').hidden,
+    robots: document.querySelector('meta[name="robots"]')?.getAttribute('content'),
+    canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href'),
+  }));
+  assert.equal(missing.search, '', 'an unknown legacy beat link falls back to the archive root');
+  assert.equal(missing.focusHidden, true, 'no focus sheet opens for an unknown beat');
+  assert.equal(missing.robots, 'noindex, follow', 'the unknown legacy entry stays noindex, follow');
+  assert.equal(missing.canonical, 'https://www.kyrolll.store/', 'the unknown legacy entry canonicalises to the archive root');
   await context.close();
 });
 
@@ -3103,6 +3142,14 @@ test('the entry screen lifts on its own when a slow script never lets the page f
     'the store underneath is ready when the veil leaves');
   for (const failure of errors) assert.fail(`page error: ${failure}`);
   await context.close();
+});
+
+test('the sitemap lists only unified focus URLs and robots keeps legacy links crawlable', async () => {
+  const sitemap = await fs.readFile(new URL('./sitemap.xml', import.meta.url), 'utf8');
+  const robots = await fs.readFile(new URL('./robots.txt', import.meta.url), 'utf8');
+  assert.doesNotMatch(sitemap, /[?&]beat=/, 'the sitemap carries no legacy ?beat= URL');
+  assert.match(sitemap, /\?focus=flesh/, 'the sitemap lists the current focus URL');
+  assert.doesNotMatch(robots, /Disallow:[^\n]*beat/i, 'legacy ?beat= URLs stay crawlable so noindex is seen');
 });
 
 test('the plugin drop notify gate is calendar-only and records anonymous analytics', async () => {

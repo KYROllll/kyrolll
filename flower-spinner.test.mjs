@@ -98,9 +98,9 @@ test('a beat cover turns the branded flower while its artwork loads', async () =
   });
 
   await open(page, '/?beat=gunna-type');
-  const art = page.locator('.beat-detail__artwork').first();
+  const art = page.locator('.yx-focus__art').first();
   await art.waitFor();
-  await page.waitForFunction(() => document.querySelector('.beat-detail__artwork')?.classList.contains('is-loading'));
+  await page.waitForFunction(() => document.querySelector('.yx-focus__art')?.classList.contains('is-loading'));
   await page.waitForTimeout(450); // let the cover fade behind the indicator
 
   const loading = await readArtLoading(art);
@@ -113,8 +113,8 @@ test('a beat cover turns the branded flower while its artwork loads', async () =
   assert.match(loading.background, /kyrolll-logo-original\.png/, 'the indicator is the original flat logo mark');
 
   gate.resolve();
-  await page.waitForFunction(() => document.querySelector('.beat-detail__artwork')?.classList.contains('is-loaded'));
-  await page.waitForFunction(() => !document.querySelector('.beat-detail__artwork .flower-spinner'));
+  await page.waitForFunction(() => document.querySelector('.yx-focus__art')?.classList.contains('is-loaded'));
+  await page.waitForFunction(() => !document.querySelector('.yx-focus__art .flower-spinner'));
   const settled = await readArtLoading(art);
   assert.equal(settled.loading, false, 'the loading state clears when the cover arrives');
   assert.equal(settled.spinner, false, 'a settled card carries no idle animation');
@@ -122,55 +122,27 @@ test('a beat cover turns the branded flower while its artwork loads', async () =
   await context.close();
 });
 
-test('an audio preview turns the branded flower while it buffers', async () => {
+test('a legacy beat link opens the current focus view instead of the retired card', async () => {
   const { context, page } = await newPage();
-  const gate = deferred();
-  await page.route('**/assets/previews/the-flow.mp3*', async (route) => {
-    await gate.promise;
-    await route.fulfill({ path: join(rootPath, 'assets/previews/the-flow.mp3'), contentType: 'audio/mpeg' });
-  });
-
   await open(page, '/?beat=the-flow');
-  const player = page.locator('.beat-preview').first();
-  await player.waitFor();
-  await player.locator('.beat-preview__toggle').click();
-  await page.waitForFunction(() => document.querySelector('.beat-preview')?.dataset.state === 'loading');
-  await page.waitForTimeout(300); // the glyph→flower swap fades in over .18s
-
-  const loading = await player.evaluate((el) => {
-    const button = el.querySelector('.beat-preview__toggle');
-    const glyph = button.querySelector('svg');
-    const spinner = getComputedStyle(button, '::after');
-    return {
-      state: el.dataset.state,
-      status: el.querySelector('.beat-preview__status').textContent,
-      glyphOpacity: Number(getComputedStyle(glyph).opacity),
-      spinnerOpacity: Number(spinner.opacity),
-      spinnerVisibility: spinner.visibility,
-      spinnerAnimation: spinner.animationName,
-      spinnerBackground: spinner.backgroundImage,
-    };
-  });
-  assert.equal(loading.state, 'loading', 'the player reports that it is loading');
-  assert.match(loading.status, /LOADING PREVIEW/, 'the status line names the wait');
-  assert.equal(loading.glyphOpacity, 0, 'the play glyph steps aside for the indicator');
-  assert.equal(loading.spinnerOpacity, 1, 'the flower is visible in the control');
-  assert.equal(loading.spinnerVisibility, 'visible', 'the flower is not merely transparent');
-  assert.equal(loading.spinnerAnimation, 'flowerSpinnerTurn', 'the flower turns while buffering');
-  assert.match(loading.spinnerBackground, /kyrolll-logo-original\.png/, 'the audio indicator is the original flat logo mark');
-
-  gate.resolve();
-  await page.waitForFunction(() => document.querySelector('.beat-preview')?.dataset.state === 'playing', null, { timeout: 15000 });
-  const playing = await player.evaluate((el) => {
-    const button = el.querySelector('.beat-preview__toggle');
-    return {
-      glyphOpacity: Number(getComputedStyle(button.querySelector('svg')).opacity),
-      spinnerVisibility: getComputedStyle(button, '::after').visibility,
-    };
-  });
-  assert.equal(playing.glyphOpacity, 1, 'the pause glyph returns once playback starts');
-  assert.equal(playing.spinnerVisibility, 'hidden', 'the indicator leaves the control');
-  await player.locator('.beat-preview__toggle').click();
+  await page.waitForFunction(() => !document.querySelector('#yx-focus').hidden);
+  const legacy = await page.evaluate(() => ({
+    search: location.search,
+    beatPage: document.documentElement.classList.contains('beat-page'),
+    detail: document.querySelectorAll('.beat-detail').length,
+    preview: document.querySelectorAll('.beat-preview').length,
+    player: !!document.querySelector('#yx-focus [data-yx-player]'),
+    title: document.querySelector('[data-yx-focus-title]')?.textContent.trim(),
+    robots: document.querySelector('meta[name="robots"]')?.getAttribute('content'),
+  }));
+  assert.match(legacy.search, /focus=the-flow/, 'the legacy URL is replaced with the focus URL');
+  assert.doesNotMatch(legacy.search, /[?&]beat=/, 'the legacy beat parameter is removed');
+  assert.equal(legacy.beatPage, false, 'the legacy page class is not applied');
+  assert.equal(legacy.detail, 0, 'the retired beat detail card is not rendered');
+  assert.equal(legacy.preview, 0, 'the retired preview player is not rendered');
+  assert.equal(legacy.player, true, 'the current focus player is present');
+  assert.match(legacy.title, /THE FLOW/);
+  assert.equal(legacy.robots, 'noindex, follow', 'the legacy link stays noindex, follow');
   await context.close();
 });
 
@@ -183,8 +155,8 @@ test('reduced motion freezes the indicator instead of spinning it', async () => 
   });
 
   await open(page, '/?beat=gunna-type');
-  await page.waitForFunction(() => document.querySelector('.beat-detail__artwork')?.classList.contains('is-loading'));
-  const animation = await page.locator('.beat-detail__artwork').first()
+  await page.waitForFunction(() => document.querySelector('.yx-focus__art')?.classList.contains('is-loading'));
+  const animation = await page.locator('.yx-focus__art').first()
     .locator('.flower-spinner__flower').evaluate((el) => getComputedStyle(el).animationName);
   assert.equal(animation, 'none', 'the flower holds its resting pose under reduced motion');
   gate.resolve();

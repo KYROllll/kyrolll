@@ -19,11 +19,12 @@
   <meta name="twitter:image" content="https://www.kyrolll.store/assets/kyrolll-social.jpg">
   <title>kyrolll — FREE TYPE BEATS, UNTAGGED MP3, WAV &amp; STEMS</title>
   <script>
-    // Home is the default landing state. Only a direct beat link (?beat=…)
-    // starts as a beat page, so the store never flashes a beat card before the
-    // archive. script.js re-syncs this class on every navigation.
+    // The legacy ?beat= route is an alias for the current focus view. It is
+    // noindex, follow so old links are retired in search without blocking them.
     if (new URLSearchParams(location.search).has("beat")) {
-      document.documentElement.classList.add("beat-page");
+      window.KYROlll_LEGACY_BEAT = true;
+      const robots = document.querySelector('meta[name="robots"]');
+      if (robots) robots.setAttribute("content", "noindex, follow");
     }
     document.documentElement.classList.add("js");
   </script>
@@ -444,7 +445,7 @@
   </div>
 
   <script src="catalog.js?v=72"></script>
-  <script src="seo.js?v=5"></script>
+  <script src="seo.js?v=6"></script>
   <script src="flower-spinner.js?v=5"></script>
   <script src="supabase-config.js?v=4"></script>
   <script src="supabase-auth.js?v=3"></script>
@@ -453,8 +454,8 @@
   <script src="downloads.js?v=84"></script>
   <script src="license-pdf.js?v=41"></script>
   <script src="preview-player.js?v=13"></script>
-  <script src="script.js?v=99"></script>
-  <script src="storefront.js?v=29"></script>
+  <script src="script.js?v=100"></script>
+  <script src="storefront.js?v=30"></script>
   <script src="studio.js?v=31"></script>
   <script src="holiday.js?v=6"></script>
   <script src="vinyl-deck.js?v=2"></script>

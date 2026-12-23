@@ -14,6 +14,7 @@
   const ORIGIN = "https://www.kyrolll.store";
   const SITE = "kyrolll";
   const INDEXABLE = "index, follow, max-image-preview:large";
+  const LEGACY_NOINDEX = "noindex, follow";
 
   function ensure(selector, create) {
     let node = document.head.querySelector(selector);
@@ -81,7 +82,7 @@
     return { name: parts[parts.length - 1], type: parts.slice(0, -1).join(" - ") };
   }
 
-  function beatPage(beat) {
+  function beatPage(beat, options) {
     if (!beat) return;
     const { name, type } = splitBeat(beat);
     const specs = [beat.bpm ? `${beat.bpm} BPM` : "", beat.key ? String(beat.key).toUpperCase() : ""]
@@ -91,15 +92,17 @@
     set({
       title: `${name} — FREE ${type} | ${SITE}`,
       description,
-      canonical: `/?beat=${encodeURIComponent(beat.slug || beat.id)}`,
+      canonical: `/?focus=${encodeURIComponent(beat.slug || beat.id)}`,
+      robots: options && options.legacy ? LEGACY_NOINDEX : undefined,
     });
   }
 
-  function home() {
+  function home(options) {
     set({
       title: `${SITE} — FREE TYPE BEATS, UNTAGGED MP3, WAV & STEMS`,
       description: `${SITE} IS A FREE BEAT ARCHIVE — STREAM ORIGINAL TYPE BEATS AND CLAIM THE 100% EXCLUSIVE LICENSE WITH UNTAGGED MP3, HIGH-QUALITY WAV, TRACKED STEMS AND A SIGNED PDF. NO CART, NO PAYWALL.`,
       canonical: "/",
+      robots: options && options.legacy ? LEGACY_NOINDEX : undefined,
     });
   }
 
