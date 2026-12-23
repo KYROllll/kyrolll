@@ -142,7 +142,7 @@ test("channel filtering serves all, beats or plugins", () => {
   const all = calendarDropsFor("all");
   const beats = calendarDropsFor("beats");
   const plugins = calendarDropsFor("plugins");
-  assert.equal(beats.length, 10, "ten scheduled beats");
+  assert.equal(beats.length, 11, "eleven scheduled beats");
   assert.equal(plugins.length, 1, "one scheduled plug-in drop");
   assert.equal(all.length, beats.length + plugins.length);
   assert.equal(plugins[0].slug, "meltdown");
@@ -153,7 +153,7 @@ test("channel filtering serves all, beats or plugins", () => {
   assert.equal(pluginFeed.events.length, 1);
   assert.equal(pluginFeed.property(pluginFeed.events[0], "UID"), "kyrolll-meltdown@kyrolll.store");
   const beatFeed = parseFeed(buildCalendar({ channel: "beats", now: 0 }));
-  assert.equal(beatFeed.events.length, 10);
+  assert.equal(beatFeed.events.length, 11);
   assert.equal(beatFeed.events.some((event) => beatFeed.property(event, "UID") === "kyrolll-meltdown@kyrolll.store"), false);
 });
 

@@ -162,7 +162,7 @@ test('the home is a solid black compact grid with the category menu', async () =
       })(),
     };
   });
-  assert.equal(home.cards, 11, 'all eleven beat releases are in the grid');
+  assert.equal(home.cards, 12, 'all twelve beat releases are in the grid');
   assert.equal(home.count, '11', 'the release count is derived from the beat catalog');
   assert.equal(home.columns, 4, 'the desktop grid is four compact columns');
   assert.equal(home.canvas, 0, 'the falling-petal canvas is gone');
@@ -1559,7 +1559,7 @@ test('choosing a record zooms it open in place and offers the packages', async (
     focused: document.activeElement && document.activeElement.classList.contains('yx-card'),
   }));
   assert.equal(back.homeHidden, false, 'ALL BEATS restores the archive');
-  assert.equal(back.cards, 11, 'every record is back in the grid');
+  assert.equal(back.cards, 12, 'every record is back in the grid');
   assert.equal(back.scrollY, archive.scrollY, 'the archive keeps its place after the landing');
   assert.deepEqual(back.media, archive.media, 'no card reflowed or moved during open and close');
   assert.equal(back.focused, true, 'focus returns to the card that was chosen');
@@ -1790,7 +1790,7 @@ test('the artwork collection opens in place as locked collector pieces', async (
     artHidden: document.querySelector('#yx-artwork').hidden,
   }));
   assert.equal(beats.active, 'FREE BEATS');
-  assert.equal(beats.cards, 11);
+  assert.equal(beats.cards, 12);
   assert.equal(beats.artHidden, true);
   assert(!/view=artwork/.test(beats.url), 'the menu switches back to the beats archive');
 
