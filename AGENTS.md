@@ -958,13 +958,17 @@ reader, and it uses the service-role key.
   module whose pure helpers `drop-subscribers.test.mjs` imports; its CLI refuses to send
   and prints that marketing broadcasts are disabled. Reminders are calendar
   subscriptions now: the relay Worker serves a dynamic feed at `/calendar.ics`
-  (`?channel=all|beats|plugins`) for scheduled beats, their stems and plug-in drops
-  (including MELTDOWN MT-201 on 2026-12-25 in `Asia/Jerusalem`), with stable UIDs,
-  `SEQUENCE`, `VALARM` reminders and `https://www.kyrolll.store/?focus=<slug>` links.
-  `KYROlll_HELPERS.calendarSubscription(channel)` in `catalog.js` builds the
-  `webcal://` Apple/iOS/macOS link and the Google Calendar add-by-URL helper; the
-  storefront, beat card and studio modal show those links and a one-line refresh
-  note without an email step or a one-off `.ics` download.
+  (`?channel=all|beats|plugins`; default `all`, display name `X-WR-CALNAME:kyrolll`)
+  for scheduled beats, their stems and plug-in drops (including MELTDOWN MT-201 on
+  2026-12-25 in `Asia/Jerusalem`), with stable UIDs, `SEQUENCE`, `VALARM` reminders
+  and `https://www.kyrolll.store/?focus=<slug>` links. Every reminder button (beat
+  focus, legacy beat card and studio drop modal) subscribes to the unified
+  `channel=all` feed. `KYROlll_HELPERS.calendarSubscription(channel)` in `catalog.js`
+  builds the `webcal://` Apple/iOS/macOS link and the Google Calendar add-by-URL
+  helper; `window.KYROlll_CALENDAR_DOMAIN` switches the feed to a custom domain
+  (for example `https://cal.kyrolll.store`) once a Cloudflare Custom Domain/Route is
+  attached. The storefront, beat card and studio modal show those links and a
+  one-line refresh note without an email step or a one-off `.ics` download.
 - `drop-subscribers.test.mjs` (`npm run test:subscribers`) covers all of it offline: both
   migrations' contract, the bridge's normalisation, section defaulting, metadata cleaning,
   skip and error paths, the two gate wirings, the ticket RPC, and the legacy broadcast
@@ -1420,7 +1424,8 @@ never arrive half-empty:
   release asset with the exact studio `Content-Disposition` and serves the dynamic calendar feed
   at `/calendar.ics` (schedule table in `worker/calendar.js`, no release assets touched). Point
   `window.KYROlll_MEDIA_RELAY` (in `catalog.js`) at the deployed Worker; `?relay=<url>` overrides it
-  for a test, and `window.KYROlll_CALENDAR_RELAY` overrides the calendar feed. `wrangler`
+  for a test, and `window.KYROlll_CALENDAR_DOMAIN` (preferred) or
+  `window.KYROlll_CALENDAR_RELAY` overrides the calendar feed host. `wrangler`
   prints the URL on deploy, and `worker/README.md` has the steps. GitHub rewrites spaces and
   parentheses in asset names to dots and sends no CORS headers, so without the relay a static
   host can only save the asset's own name — the relay is the supported way to get the full studio

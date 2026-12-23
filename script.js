@@ -234,7 +234,7 @@ function trackEvent(event, details) {
    or asset URL is ever included. */
 function beatCalendarHTML(beat) {
   const helpers = window.KYROlll_HELPERS || {};
-  const sub = helpers.calendarSubscription ? helpers.calendarSubscription("beats") : null;
+  const sub = helpers.calendarSubscription ? helpers.calendarSubscription("all") : null;
   if (!sub || !sub.feed) {
     return `<button type="button" class="drop-calendar" data-beat-calendar="${attr(beat.id)}">ADD TO CALENDAR</button>`;
   }
@@ -248,7 +248,7 @@ function beatCalendarHTML(beat) {
 
 function trackBeatCalendarPick(beat, method) {
   const helpers = window.KYROlll_HELPERS || {};
-  const sub = helpers.calendarSubscription ? helpers.calendarSubscription("beats") : {};
+  const sub = helpers.calendarSubscription ? helpers.calendarSubscription("all") : {};
   trackEvent("ics_download", {
     surface: "beat card",
     category: "beats",
@@ -256,7 +256,7 @@ function trackBeatCalendarPick(beat, method) {
     itemName: String((beat && beat.title) || ""),
     metadata: {
       kind: "beat",
-      channel: sub.channel || "beats",
+      channel: sub.channel || "all",
       method: method,
       feed: sub.feed || ""
     }

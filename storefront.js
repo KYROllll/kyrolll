@@ -271,7 +271,7 @@
   }
 
   function calendarButtonHTML(beat) {
-    const sub = HELPERS.calendarSubscription ? HELPERS.calendarSubscription("beats") : null;
+    const sub = HELPERS.calendarSubscription ? HELPERS.calendarSubscription("all") : null;
     if (!sub || !sub.feed) {
       return `<button class="yx-calendar-btn" type="button" data-yx-calendar="${esc(beat.id)}">ADD TO CALENDAR</button>`;
     }
@@ -291,7 +291,7 @@
       itemName: String(beat.title || ""),
       metadata: {
         kind: "beat",
-        channel: sub.channel || "beats",
+        channel: sub.channel || "all",
         method: method,
         feed: sub.feed || ""
       }
@@ -943,7 +943,7 @@
     const pick = event.target.closest("[data-yx-calendar-apple], [data-yx-calendar-google]");
     if (pick) {
       if (!state.beat) return;
-      const sub = HELPERS.calendarSubscription ? HELPERS.calendarSubscription("beats") : {};
+      const sub = HELPERS.calendarSubscription ? HELPERS.calendarSubscription("all") : {};
       const method = pick.hasAttribute("data-yx-calendar-apple") ? "apple" : "google";
       trackCalendarPick(state.beat, method, sub);
       return;

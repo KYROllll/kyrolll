@@ -21,8 +21,8 @@ import {
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-function loadCatalog() {
-  const window = {};
+function loadCatalog(seed) {
+  const window = Object.assign({}, seed || {});
   const context = vm.createContext({ window, console, Date, Intl, URLSearchParams });
   vm.runInContext(read("./catalog.js"), context);
   return window;
@@ -193,6 +193,8 @@ test("the Worker serves calendar.ics with calendar headers and balanced caching"
   const allBody = await all.text();
   assert.match(allBody, /BEGIN:VCALENDAR/);
   assert.match(allBody, /END:VCALENDAR/);
+  assert.match(allBody, /X-WR-CALNAME:kyrolll\r\n/, "the unified feed is named kyrolll");
+  assert.doesNotMatch(allBody, /X-WR-CALNAME:kyrolll - PLUGIN DROPS/, "the unified feed is not plugin-specific");
   assert.match(allBody, /UID:kyrolll-meltdown@kyrolll\.store/);
   assert.match(allBody, /BEGIN:VALARM/);
   assert.match(allBody, /TRIGGER:-PT15M/);
@@ -218,12 +220,16 @@ test("the Worker serves calendar.ics with calendar headers and balanced caching"
 test("the catalog builds kyrolll webcal and Google Calendar subscription helpers", () => {
   const window = loadCatalog();
   const helpers = window.KYROlll_HELPERS;
+  const all = helpers.calendarSubscription();
+  assert.equal(all.channel, "all", "the default subscription target is the unified kyrolll feed");
+  assert.equal(all.feed, "https://kyrolll-relay.matan-mamadov-5567.workers.dev/calendar.ics?channel=all");
+  assert.equal(all.webcal, "webcal://kyrolll-relay.matan-mamadov-5567.workers.dev/calendar.ics?channel=all");
+  assert.equal(all.google, "https://calendar.google.com/calendar/r?cid=" + encodeURIComponent(all.webcal));
+  assert.match(all.note, /EXTERNAL CALENDARS REFRESH PERIODICALLY/);
+
   const beats = helpers.calendarSubscription("beats");
   assert.equal(beats.channel, "beats");
   assert.equal(beats.feed, "https://kyrolll-relay.matan-mamadov-5567.workers.dev/calendar.ics?channel=beats");
-  assert.equal(beats.webcal, "webcal://kyrolll-relay.matan-mamadov-5567.workers.dev/calendar.ics?channel=beats");
-  assert.equal(beats.google, "https://calendar.google.com/calendar/r?cid=" + encodeURIComponent(beats.webcal));
-  assert.match(beats.note, /EXTERNAL CALENDARS REFRESH PERIODICALLY/);
 
   const plugins = helpers.calendarSubscription("plugin");
   assert.equal(plugins.channel, "plugins");
@@ -233,10 +239,31 @@ test("the catalog builds kyrolll webcal and Google Calendar subscription helpers
   assert.equal(fallback.channel, "all");
   assert.match(fallback.feed, /\?channel=all$/);
   assert.equal(helpers.calendarRefreshNote, CALENDAR_REFRESH_NOTE);
-  assert.match(read("./storefront.js"), /data-yx-calendar-apple/);
-  assert.match(read("./storefront.js"), /data-yx-calendar-google/);
-  assert.match(read("./studio.js"), /data-meltdown-calendar="apple"/);
-  assert.match(read("./studio.js"), /data-meltdown-calendar="google"/);
-  assert.doesNotMatch(read("./storefront.js"), /handOverCalendar\s*\(/);
-  assert.doesNotMatch(read("./studio.js"), /handOverDropCalendar\s*\(/);
+
+  const storefrontSource = read("./storefront.js");
+  const scriptSource = read("./script.js");
+  const studioSource = read("./studio.js");
+  assert.match(storefrontSource, /calendarSubscription\("all"\)/, "beat focus buttons subscribe to the unified feed");
+  assert.match(scriptSource, /calendarSubscription\("all"\)/, "legacy beat cards subscribe to the unified feed");
+  assert.match(studioSource, /calendarSubscription\("all"\)/, "the plugin drop subscribes to the unified feed");
+  assert.doesNotMatch(storefrontSource, /calendarSubscription\("beats"\)/);
+  assert.doesNotMatch(scriptSource, /calendarSubscription\("beats"\)/);
+  assert.doesNotMatch(studioSource, /calendarSubscription\("plugins"\)/);
+  assert.match(storefrontSource, /data-yx-calendar-apple/);
+  assert.match(storefrontSource, /data-yx-calendar-google/);
+  assert.match(studioSource, /data-meltdown-calendar="apple"/);
+  assert.match(studioSource, /data-meltdown-calendar="google"/);
+  assert.doesNotMatch(storefrontSource, /handOverCalendar\s*\(/);
+  assert.doesNotMatch(studioSource, /handOverDropCalendar\s*\(/);
+});
+
+test("the calendar feed host can switch to a custom domain", () => {
+  const window = loadCatalog({ KYROlll_CALENDAR_DOMAIN: "https://cal.kyrolll.store/" });
+  const sub = window.KYROlll_HELPERS.calendarSubscription();
+  assert.equal(sub.channel, "all");
+  assert.equal(sub.feed, "https://cal.kyrolll.store/calendar.ics?channel=all");
+  assert.equal(sub.webcal, "webcal://cal.kyrolll.store/calendar.ics?channel=all");
+  assert.equal(sub.google, "https://calendar.google.com/calendar/r?cid=" + encodeURIComponent(sub.webcal));
+  assert.match(read("./worker/wrangler.toml"), /custom_domain\s*=\s*true/);
+  assert.match(read("./worker/README.md"), /KYROlll_CALENDAR_DOMAIN/);
 });

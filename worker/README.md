@@ -22,6 +22,23 @@ npx wrangler deploy
 `wrangler.toml` names the Worker `kyrolll-relay`, so it deploys to
 `https://kyrolll-relay.matan-mamadov-5567.workers.dev`.
 
+### Custom domain (optional)
+
+To move the calendar `webcal://` links away from the `workers.dev` subdomain,
+attach a Cloudflare Custom Domain or Route to the Worker. For example, attach
+`cal.kyrolll.store` (or a `www.kyrolll.store` route) in the Cloudflare
+dashboard, uncomment the matching `routes` block in `worker/wrangler.toml`,
+redeploy, and set the storefront config in `catalog.js`:
+
+```js
+window.KYROlll_CALENDAR_DOMAIN = "https://cal.kyrolll.store";
+```
+
+`window.KYROlll_CALENDAR_DOMAIN` takes priority over
+`window.KYROlll_CALENDAR_RELAY` and `window.KYROlll_MEDIA_RELAY`, so the
+calendar subscription links switch host with that one setting. The media relay
+keeps using `KYROlll_MEDIA_RELAY` unless it is pointed at the same domain too.
+
 ## Media relay
 
 In `catalog.js`, set:
@@ -38,11 +55,15 @@ working through the direct GitHub link (saved as the asset's own name).
 ## Calendar feed
 
 ```text
-GET /calendar.ics                 # all scheduled drops (default)
-GET /calendar.ics?channel=all     # all scheduled drops
-GET /calendar.ics?channel=beats   # beat drops (MP3, WAV and tracked stems)
-GET /calendar.ics?channel=plugins # plug-in drops (kyrolll MELTDOWN / MT-201)
+GET /calendar.ics                 # unified kyrolll feed, all scheduled drops (default)
+GET /calendar.ics?channel=all     # unified kyrolll feed, all scheduled drops
+GET /calendar.ics?channel=beats   # beat drops only (MP3, WAV and tracked stems)
+GET /calendar.ics?channel=plugins # plug-in drops only (kyrolll MELTDOWN / MT-201)
 ```
+
+The default `all` feed is the one the store subscribes every reminder button to
+(beat drops, stems and plug-in drops alike). Its display name is
+`X-WR-CALNAME:kyrolll`.
 
 The feed uses the `Asia/Jerusalem` timezone, deterministic `UID`s per drop slug,
 a `SEQUENCE` value per drop, two `VALARM` reminders and links to
@@ -56,13 +77,15 @@ When a drop's schedule or metadata changes in `worker/calendar.js`, increment it
 
 The website's reminder buttons open a calendar subscription chooser: Apple /
 iOS / macOS gets the `webcal://` feed URL, and Google Calendar gets the same
-feed through its add-by-URL helper.
+feed through its add-by-URL helper. Every button points at the unified
+`channel=all` feed.
 
 ## Test without deploying
 
 Append `?relay=https://your-relay-url` to the store URL for media downloads.
-For the calendar feed, set `window.KYROlll_CALENDAR_RELAY` before `catalog.js`
-loads, or run the offline tests:
+For the calendar feed, set `window.KYROlll_CALENDAR_DOMAIN` (preferred) or
+`window.KYROlll_CALENDAR_RELAY` before `catalog.js` loads, or run the offline
+tests:
 
 ```bash
 node --test calendar-feed.test.mjs

@@ -506,13 +506,13 @@
      ics_download event. */
   function dropCalendarSubscription() {
     const helpers = window.KYROlll_HELPERS || {};
-    if (helpers.calendarSubscription) return helpers.calendarSubscription("plugins");
-    const base = String(window.KYROlll_CALENDAR_RELAY || window.KYROlll_MEDIA_RELAY || "")
+    if (helpers.calendarSubscription) return helpers.calendarSubscription("all");
+    const base = String(window.KYROlll_CALENDAR_DOMAIN || window.KYROlll_CALENDAR_RELAY || window.KYROlll_MEDIA_RELAY || "")
       .trim().replace(/\/+$/, "");
-    const feed = base ? base + "/calendar.ics?channel=plugins" : "";
+    const feed = base ? base + "/calendar.ics?channel=all" : "";
     const webcal = feed ? feed.replace(/^https:\/\//i, "webcal://") : "";
     return {
-      channel: "plugins",
+      channel: "all",
       feed: feed,
       webcal: webcal,
       google: webcal ? "https://calendar.google.com/calendar/r?cid=" + encodeURIComponent(webcal) : "",
@@ -531,7 +531,7 @@
       metadata: {
         kind: "plugin_drop",
         dropId: info.id,
-        channel: sub.channel || "plugins",
+        channel: sub.channel || "all",
         method: method,
         feed: sub.feed || ""
       }
@@ -600,11 +600,22 @@
     const sheet = appGate.querySelector(".app-gate__sheet");
     sheet.innerHTML =
       '<span class="gate-panel__kicker">' + brandifyHTML(info.kicker || "kyrolll") + '</span>' +
+      '<h2 class="gate-panel__title" id="notify-gate-title">' + escapeHTML(info.title || "RELEASE PASS SAVED") + '</h2>' +
+      (() => {
+        if (!info.calendar) return '';
+        const sub = dropCalendarSubscription();
+        return '<div class="notify-gate__calendar">' +
+            '<div class="notify-gate__calendar-links">' +
+              '<a class="notify-gate__calendar-btn" href="' + escapeHTML(sub.webcal) + '" data-meltdown-calendar="apple">APPLE / IOS / MACOS</a>' +
+              '<a class="notify-gate__calendar-btn" href="' + escapeHTML(sub.google) + '" target="_blank" rel="noopener noreferrer" data-meltdown-calendar="google">GOOGLE CALENDAR</a>' +
+            '</div>' +
+            '<p class="notify-gate__calendar-note">' + escapeHTML(info.calendarNote || sub.note) + '</p>' +
+          '</div>';
+      })() +
       '<p class="notify-gate__badge" data-notify-badge>' +
         '<strong data-notify-badge-id>' + escapeHTML(info.badge || "") + '</strong>' +
         (info.badgeNote ? '<span data-notify-badge-note>' + escapeHTML(info.badgeNote) + '</span>' : '') +
       '</p>' +
-      '<h2 class="gate-panel__title" id="notify-gate-title">' + escapeHTML(info.title || "RELEASE PASS SAVED") + '</h2>' +
       '<p class="gate-panel__copy">' + brandifyHTML(info.copy || "YOUR .ICS REMINDER IS SAVED TO THIS DEVICE. OPEN IT TO ADD THE RELEASE TO YOUR CALENDAR.") + '</p>' +
       '<div class="notify-pass" data-notify-pass>' +
         '<div class="notify-pass__head">' +
@@ -622,18 +633,7 @@
       '</div>' +
       '<div class="gate-panel__actions">' +
         '<button type="button" class="kyrolll-btn kyrolll-btn--ghost" data-notify-cancel>CLOSE</button>' +
-      '</div>' +
-      (() => {
-        if (!info.calendar) return '';
-        const sub = dropCalendarSubscription();
-        return '<div class="notify-gate__calendar-row">' +
-            '<span class="notify-gate__calendar-note">' + escapeHTML(info.calendarNote || sub.note) + '</span>' +
-            '<span class="notify-gate__calendar-links">' +
-              '<a class="notify-gate__calendar-btn" href="' + escapeHTML(sub.webcal) + '" data-meltdown-calendar="apple">APPLE / IOS / MACOS</a>' +
-              '<a class="notify-gate__calendar-btn" href="' + escapeHTML(sub.google) + '" target="_blank" rel="noopener noreferrer" data-meltdown-calendar="google">GOOGLE CALENDAR</a>' +
-            '</span>' +
-          '</div>';
-      })();
+      '</div>';
     const cancel = sheet.querySelector("[data-notify-cancel]");
     if (cancel) cancel.addEventListener("click", () => closeAppGate());
     window.setTimeout(() => { try { if (cancel) cancel.focus({ preventScroll: true }); } catch (error) {} }, 40);

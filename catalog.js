@@ -114,7 +114,14 @@
   // `/calendar.ics`. The website never downloads a one-off .ics file: Apple /
   // iOS / macOS open the `webcal://` subscription, and Google Calendar opens
   // its add-by-URL helper pointing at the same feed. External calendars refresh
-  // on their own schedule, so the UI says so in one line.
+  // on their own schedule, so the UI says so in one line. Every reminder button
+  // subscribes to the one unified `kyrolll` calendar (`channel=all`).
+  //
+  // Preferred custom-domain base URL once a Cloudflare Custom Domain / Route is
+  // attached to the Worker (for example `https://cal.kyrolll.store` or
+  // `https://www.kyrolll.store`). Leave it empty to keep using
+  // `KYROlll_CALENDAR_RELAY` / `KYROlll_MEDIA_RELAY` (the workers.dev URL).
+  window.KYROlll_CALENDAR_DOMAIN = window.KYROlll_CALENDAR_DOMAIN || "";
   window.KYROlll_CALENDAR_RELAY = window.KYROlll_CALENDAR_RELAY ||
     window.KYROlll_MEDIA_RELAY || "";
   const CALENDAR_FEED_PATH = "/calendar.ics";
@@ -126,9 +133,20 @@
     if (raw === "plugins" || raw === "plugin") return "plugins";
     return "all";
   }
+  function calendarFeedBase() {
+    const candidates = [
+      window.KYROlll_CALENDAR_DOMAIN,
+      window.KYROlll_CALENDAR_RELAY,
+      window.KYROlll_MEDIA_RELAY
+    ];
+    for (const candidate of candidates) {
+      const base = String(candidate || "").trim().replace(/\/+$/, "");
+      if (base) return base;
+    }
+    return "";
+  }
   function calendarFeedUrl(channel) {
-    const base = String(window.KYROlll_CALENDAR_RELAY || window.KYROlll_MEDIA_RELAY || "")
-      .trim().replace(/\/+$/, "");
+    const base = calendarFeedBase();
     if (!base) return "";
     return base + CALENDAR_FEED_PATH + "?channel=" + normalizeCalendarChannel(channel);
   }

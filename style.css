@@ -7406,36 +7406,40 @@ html.app-gate-open { overflow: hidden; }
 }
 .notify-gate__badge strong { color: #fff; font-weight: 400; }
 .notify-gate__badge span { color: #8c8c8c; }
-/* The MELTDOWN release pass sheet carries the ticket and one quiet calendar
-   action, on the same dark-glass sheet as the MANAGER gate. It has no email
-   form. */
-.notify-gate__calendar-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 14px;
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid rgba(255, 255, 255, .12);
-}
-.notify-gate__calendar-note {
-  color: #8c8c8c;
-  font-size: 8px;
-  line-height: 1.8;
-  letter-spacing: .14em;
+/* The calendar subscription modal leads with the two large centred
+   subscription controls, then the one-line refresh note; the drop ticket and
+   metadata sit below as secondary detail. It has no email form. */
+.notify-gate__calendar {
+  margin: 18px 0 16px;
+  text-align: center;
 }
 .notify-gate__calendar-links {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
 }
 .notify-gate__calendar-links a.notify-gate__calendar-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
+  width: 100%;
+  min-height: 52px;
+  padding: 14px 18px;
+  border-color: rgba(255, 255, 255, .55);
+  background: rgba(255, 255, 255, .06);
+  font-size: 11px;
+  letter-spacing: .18em;
+  text-align: center;
   text-decoration: none;
+}
+.notify-gate__calendar-note {
+  margin: 10px 0 0;
+  color: #8c8c8c;
+  font-size: 8px;
+  line-height: 1.8;
+  letter-spacing: .14em;
+  text-align: center;
 }
 /* An immediate release pass/receipt: a compact dark-glass ticket with a
    barcode strip, shown the moment the CTA hands over the .ics file. The

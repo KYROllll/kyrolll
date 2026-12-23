@@ -397,7 +397,7 @@ export function buildCalendar(options = {}) {
     ? "kyrolll - BEAT DROPS"
     : channel === "plugins"
       ? "kyrolll - PLUGIN DROPS"
-      : "kyrolll - ALL DROPS";
+      : "kyrolll";
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
