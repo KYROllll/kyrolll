@@ -681,16 +681,18 @@ test("the storefront records distinct interests for beats, plugin drops and app 
     "the MT-201 modal no longer collects a marketing email");
   const notifyGateSource = studio.slice(studio.indexOf("function openNotifyGate"), studio.indexOf("function managerGateMeta"));
   assert.doesNotMatch(notifyGateSource, /KYROlll_SUBSCRIBERS/, "the MT-201 modal writes no subscriber row");
-  assert.match(notifyGateSource, /handOverDropCalendar/, "the MT-201 modal immediately hands over the .ics");
+  assert.match(notifyGateSource, /dropCalendarSubscription/, "the MT-201 modal builds the calendar subscription links");
+  assert.doesNotMatch(notifyGateSource, /handOverDropCalendar|new Blob|link\.download/, "the MT-201 modal downloads no one-off .ics file");
   assert.match(notifyGateSource, /trackEvent\("modal_open"/, "the MT-201 modal logs an anonymous open event");
-  assert.match(studio, /trackEvent\("ics_download"/, "the drop .ics hand-over logs an anonymous download event");
+  assert.match(studio, /trackEvent\("ics_download"/, "a calendar pick logs an anonymous event");
   assert.match(studio, /trackEvent\("plugin_action"/, "MELTDOWN build actions are counted");
   assert.match(studio, /trackEvent\("button_click"/, "studio button clicks are counted");
 
-  assert.match(html, /data-meltdown-builds-toggle[^>]*data-meltdown-notify[^>]*>[\s\S]*RELEASE PASS \(\.ICS\)/, "MELTDOWN carries one clean calendar CTA");
+  assert.match(html, /data-meltdown-builds-toggle[^>]*data-meltdown-notify[^>]*>[\s\S]*ADD TO CALENDAR/, "MELTDOWN carries one clean calendar CTA");
   assert.doesNotMatch(html, /EMAIL ME TOO|notify-gate-email/, "the tools markup asks for no marketing email");
   assert.doesNotMatch(html, /data-meltdown-calendar/, "the calendar action lives inside the pass modal, not inline");
-  assert.match(studio, /data-meltdown-calendar/, "the pass modal carries the calendar action");
+  assert.match(studio, /data-meltdown-calendar="apple"/, "the pass modal carries the Apple webcal subscription");
+  assert.match(studio, /data-meltdown-calendar="google"/, "the pass modal carries the Google Calendar subscription helper");
   assert.doesNotMatch(html, /data-meltdown-reminder|SET REMINDER/, "the duplicate reminder button is gone");
   assert.doesNotMatch(html, /data-studio-notify/, "the SOUL strip notify button is gone");
 });

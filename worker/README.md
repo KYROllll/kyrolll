@@ -1,9 +1,15 @@
-# kyrolll media relay
+# kyrolll relay
 
-GitHub release assets rewrite spaces and parentheses in their filenames to dots,
-and they send no CORS headers, so a static storefront cannot save a WAV or a
-stems archive under the exact studio name. This Worker streams the same release
-bytes with the correct `Content-Disposition` filename.
+This Worker serves two things for the static storefront:
+
+1. **Media relay** — GitHub release assets rewrite spaces and parentheses in
+   their filenames to dots, and they send no CORS headers, so a static storefront
+   cannot save a WAV or a stems archive under the exact studio name. The Worker
+   streams the same release bytes with the correct `Content-Disposition`
+   filename.
+2. **Calendar subscription feed** — `GET /calendar.ics` serves the scheduled
+   drops as an iCalendar feed. It builds the feed from the small schedule table
+   in `worker/calendar.js` and never touches GitHub Release assets.
 
 ## Deploy (one time)
 
@@ -13,15 +19,15 @@ npx wrangler login          # once, opens the browser
 npx wrangler deploy
 ```
 
-`wrangler` prints the deployed URL, e.g.
-`https://kyrolll-media-relay.<your-subdomain>.workers.dev`.
+`wrangler.toml` names the Worker `kyrolll-relay`, so it deploys to
+`https://kyrolll-relay.matan-mamadov-5567.workers.dev`.
 
-## Point the store at it
+## Media relay
 
 In `catalog.js`, set:
 
 ```js
-window.KYROlll_MEDIA_RELAY = "https://kyrolll-media-relay.<your-subdomain>.workers.dev";
+window.KYROlll_MEDIA_RELAY = "https://kyrolll-relay.matan-mamadov-5567.workers.dev";
 ```
 
 The store probes `?probe=1` on load. When the relay answers `204`, every WAV and
@@ -29,6 +35,35 @@ stems hand-over is streamed through it and saved under the exact studio filename
 (`kyrolll - GREEN FLESH (138 BPM - B).wav`). If the probe fails, downloads keep
 working through the direct GitHub link (saved as the asset's own name).
 
+## Calendar feed
+
+```text
+GET /calendar.ics                 # all scheduled drops (default)
+GET /calendar.ics?channel=all     # all scheduled drops
+GET /calendar.ics?channel=beats   # beat drops (MP3, WAV and tracked stems)
+GET /calendar.ics?channel=plugins # plug-in drops (kyrolll MELTDOWN / MT-201)
+```
+
+The feed uses the `Asia/Jerusalem` timezone, deterministic `UID`s per drop slug,
+a `SEQUENCE` value per drop, two `VALARM` reminders and links to
+`https://www.kyrolll.store/?focus=<slug>`. It responds with
+`Content-Type: text/calendar; charset=utf-8` and a short, revalidating
+`Cache-Control` so calendar clients pick up schedule changes without hammering
+the Worker.
+
+When a drop's schedule or metadata changes in `worker/calendar.js`, increment its
+`sequence` field so subscribed calendars accept the update.
+
+The website's reminder buttons open a calendar subscription chooser: Apple /
+iOS / macOS gets the `webcal://` feed URL, and Google Calendar gets the same
+feed through its add-by-URL helper.
+
 ## Test without deploying
 
-Append `?relay=https://your-relay-url` to the store URL.
+Append `?relay=https://your-relay-url` to the store URL for media downloads.
+For the calendar feed, set `window.KYROlll_CALENDAR_RELAY` before `catalog.js`
+loads, or run the offline tests:
+
+```bash
+node --test calendar-feed.test.mjs
+```

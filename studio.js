@@ -378,10 +378,10 @@
   }
 
   /* One hand-over for every file on TOOLS: the MANAGER build rows and the
-     MELTDOWN calendar both pass through here. A named file (a generated
-     calendar blob) saves through a hidden download anchor so the browser keeps
-     the studio name; a remote release asset streams through the detached
-     frame. Both mark the triggering control with the turning flower. */
+     MELTDOWN builds pass through here. A named file saves through a hidden
+     download anchor so the browser keeps the studio name; a remote release
+     asset streams through the detached frame. Both mark the triggering control
+     with the turning flower. */
   function handOverFile(url, row, filename) {
     if (row && row.isConnected) markDownloading(row);
     if (!filename) {
@@ -499,29 +499,43 @@
     appGateFocus = null;
   }
 
-  /* The MELTDOWN release reminder is built by the shared calendar generator in
-     catalog.js (the same one beats use). It is handed over the moment the
-     locked CTA is pressed, with no email step, and the same helper backs the
-     card's re-download action. Every hand-over records one anonymous
+  /* The MELTDOWN release reminder is a calendar subscription, built from the
+     shared relay feed in catalog.js (the same one beats use). No one-off .ics
+     file is downloaded: the modal offers the webcal subscription and the
+     Google Calendar add-by-URL helper. Every pick records one anonymous
      ics_download event. */
-  function handOverDropCalendar(trigger, surface) {
-    const drop = window.KYROlll_PLUGIN_DROP || null;
+  function dropCalendarSubscription() {
     const helpers = window.KYROlll_HELPERS || {};
-    const file = helpers.calendarFor ? helpers.calendarFor(drop, { kind: "drop" }) : null;
-    if (!drop || !file || !file.text) return false;
-    const info = pluginDropIdentity(drop);
-    const blob = new Blob([file.text], { type: file.mime || "text/calendar;charset=utf-8" });
-    const href = URL.createObjectURL(blob);
-    handOverFile(href, trigger, file.filename || "kyrolll-MT-201-release-pass.ics");
-    window.setTimeout(() => URL.revokeObjectURL(href), 4000);
+    if (helpers.calendarSubscription) return helpers.calendarSubscription("plugins");
+    const base = String(window.KYROlll_CALENDAR_RELAY || window.KYROlll_MEDIA_RELAY || "")
+      .trim().replace(/\/+$/, "");
+    const feed = base ? base + "/calendar.ics?channel=plugins" : "";
+    const webcal = feed ? feed.replace(/^https:\/\//i, "webcal://") : "";
+    return {
+      channel: "plugins",
+      feed: feed,
+      webcal: webcal,
+      google: webcal ? "https://calendar.google.com/calendar/r?cid=" + encodeURIComponent(webcal) : "",
+      note: "EXTERNAL CALENDARS REFRESH PERIODICALLY — NEW DROPS APPEAR AFTER THE NEXT SYNC."
+    };
+  }
+
+  function trackDropCalendarPick(method, surface) {
+    const info = pluginDropIdentity();
+    const sub = dropCalendarSubscription();
     trackEvent("ics_download", {
       surface: surface || "drop release pass",
       category: "app_and_drops",
       itemSlug: info.slug,
       itemName: info.name + " (" + info.id + ")",
-      metadata: { kind: "plugin_drop", dropId: info.id, file: file.filename || "kyrolll-MT-201-release-pass.ics" }
+      metadata: {
+        kind: "plugin_drop",
+        dropId: info.id,
+        channel: sub.channel || "plugins",
+        method: method,
+        feed: sub.feed || ""
+      }
     });
-    return true;
   }
 
   /* The MELTDOWN plugin drop carries its own copy, badge and calendar pass.
@@ -540,12 +554,12 @@
       tone: "amber",
       badge: "PLUGIN DROP // " + info.id,
       badgeNote: "RELEASES " + info.date + " · " + info.formats,
-      title: "RELEASE PASS SAVED",
-      copy: "YOUR " + upperName + " (" + info.id + ") .ICS REMINDER IS SAVED TO THIS DEVICE. OPEN THE FILE TO ADD THE RELEASE TO YOUR CALENDAR. THE PLUG-IN STAYS LOCKED UNTIL THE CLOCK LANDS — THEN THE BUILD ROWS OPEN HERE. NO EMAIL REQUIRED.",
-      passTag: "RELEASE PASS",
-      passStatus: "SAVED TO DEVICE — .ICS",
-      passFile: "kyrolll-" + info.id + "-release-pass.ics",
-      passId: "KYPASS // " + info.id,
+      title: "CALENDAR SUBSCRIPTION",
+      copy: "ADD THE " + upperName + " (" + info.id + ") RELEASE TO YOUR CALENDAR. THE PLUG-IN STAYS LOCKED UNTIL THE CLOCK LANDS — THEN THE BUILD ROWS OPEN HERE. NO EMAIL REQUIRED.",
+      passTag: "CALENDAR FEED",
+      passStatus: "SUBSCRIPTION FEED",
+      passFile: "kyrolll-calendar.ics",
+      passId: "KYCAL // " + info.id,
       dropName: dropName,
       releaseDate: info.date,
       formats: info.formats,
@@ -553,8 +567,7 @@
       itemId: info.slug,
       itemTitle: dropName,
       calendar: true,
-      calendarLabel: "DOWNLOAD RELEASE PASS (.ICS)",
-      calendarNote: "THE REMINDER CARRIES NO DOWNLOAD LINKS — JUST THE RELEASE TIME IN ASIA/JERUSALEM."
+      calendarNote: "EXTERNAL CALENDARS REFRESH PERIODICALLY — NEW DROPS APPEAR AFTER THE NEXT SYNC."
     };
   }
 
@@ -565,10 +578,6 @@
   function openNotifyGate(meta) {
     if (appGate) closeAppGate(false);
     const info = meta || {};
-    const trigger = document.activeElement && document.activeElement.closest
-      ? document.activeElement.closest("[data-meltdown-notify]")
-      : null;
-    handOverDropCalendar(trigger || section.querySelector("[data-meltdown-notify]"), info.surface);
     const infoId = pluginDropIdentity();
     trackEvent("modal_open", {
       surface: info.surface || "drop release pass",
@@ -614,12 +623,17 @@
       '<div class="gate-panel__actions">' +
         '<button type="button" class="kyrolll-btn kyrolll-btn--ghost" data-notify-cancel>CLOSE</button>' +
       '</div>' +
-      (info.calendar
-        ? '<div class="notify-gate__calendar-row">' +
-            '<span class="notify-gate__calendar-note">' + escapeHTML(info.calendarNote || "THE REMINDER CARRIES NO DOWNLOAD LINKS — JUST THE RELEASE TIME.") + '</span>' +
-            '<button type="button" class="notify-gate__calendar-btn" data-meltdown-calendar>' + escapeHTML(info.calendarLabel || "DOWNLOAD RELEASE PASS (.ICS)") + '</button>' +
-          '</div>'
-        : '');
+      (() => {
+        if (!info.calendar) return '';
+        const sub = dropCalendarSubscription();
+        return '<div class="notify-gate__calendar-row">' +
+            '<span class="notify-gate__calendar-note">' + escapeHTML(info.calendarNote || sub.note) + '</span>' +
+            '<span class="notify-gate__calendar-links">' +
+              '<a class="notify-gate__calendar-btn" href="' + escapeHTML(sub.webcal) + '" data-meltdown-calendar="apple">APPLE / IOS / MACOS</a>' +
+              '<a class="notify-gate__calendar-btn" href="' + escapeHTML(sub.google) + '" target="_blank" rel="noopener noreferrer" data-meltdown-calendar="google">GOOGLE CALENDAR</a>' +
+            '</span>' +
+          '</div>';
+      })();
     const cancel = sheet.querySelector("[data-notify-cancel]");
     if (cancel) cancel.addEventListener("click", () => closeAppGate());
     window.setTimeout(() => { try { if (cancel) cancel.focus({ preventScroll: true }); } catch (error) {} }, 40);
@@ -1496,7 +1510,7 @@
             category: "app_and_drops",
             itemSlug: info.slug,
             itemName: info.name + " (" + info.id + ")",
-            metadata: { dropId: info.id, control: "release-pass-ics" }
+            metadata: { dropId: info.id, control: "calendar-subscribe" }
           });
           openNotifyGate(dropNotifyMeta());
           return;
@@ -1508,7 +1522,8 @@
     document.addEventListener("click", (event) => {
       const trigger = event.target && event.target.closest ? event.target.closest("[data-meltdown-calendar]") : null;
       if (!trigger) return;
-      handOverDropCalendar(trigger, "drop release pass");
+      const method = trigger.getAttribute("data-meltdown-calendar") === "google" ? "google" : "apple";
+      trackDropCalendarPick(method, "drop calendar");
       trigger.dataset.calendarState = "added";
       window.setTimeout(() => { delete trigger.dataset.calendarState; }, 2400);
     });

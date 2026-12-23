@@ -7,7 +7,12 @@
    either. This Worker streams the same bytes with the exact studio filename the
    page shows, e.g. `kyrolll - GREEN FLESH (138 BPM - B).wav`.
 
+   It also serves the store's calendar subscription feed, built from the
+   schedule table in `calendar.js` without fetching any release asset.
+
    Contract:
+     GET  /calendar.ics[?channel=all|beats|plugins] -> text/calendar feed
+     HEAD /calendar.ics...                          -> headers only
      GET  /?url=<github release url>&name=<studio filename>
      HEAD /?probe=1            -> 204 when the relay is live
      Range requests are forwarded, so playback/partial fetch still works.
@@ -15,13 +20,20 @@
    Only the store's own release prefix is ever fetched, so this is not an open
    proxy. `name` is sanitised (no quotes/CR/LF) before it becomes a header. */
 
+import {
+  CALENDAR_CACHE_CONTROL,
+  CALENDAR_PATH,
+  buildCalendar,
+  normalizeChannel
+} from "./calendar.js";
+
 const ALLOW_PREFIX = "https://github.com/KYROllll/KYROlll/releases/download/";
 
 const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET, HEAD, OPTIONS",
   "access-control-allow-headers": "Range",
-  "access-control-expose-headers": "Content-Length, Content-Range, Content-Disposition",
+  "access-control-expose-headers": "Content-Length, Content-Range, Content-Disposition"
 };
 
 function dispositionName(raw) {
@@ -32,6 +44,33 @@ function dispositionName(raw) {
     .slice(0, 200);
 }
 
+function isCalendarPath(pathname) {
+  return pathname === CALENDAR_PATH || pathname === CALENDAR_PATH + "/";
+}
+
+function calendarResponse(request, url) {
+  const channel = normalizeChannel(url.searchParams.get("channel"));
+  if (!channel) {
+    return new Response("Unknown calendar channel. Use all, beats or plugins.", {
+      status: 400,
+      headers: {
+        ...CORS,
+        "content-type": "text/plain; charset=utf-8",
+        "cache-control": "no-store"
+      }
+    });
+  }
+  const body = buildCalendar({ channel, now: Date.now() });
+  const headers = {
+    ...CORS,
+    "content-type": "text/calendar; charset=utf-8",
+    "content-disposition": 'inline; filename="kyrolll-calendar.ics"',
+    "cache-control": CALENDAR_CACHE_CONTROL,
+    "x-content-type-options": "nosniff"
+  };
+  return new Response(request.method === "HEAD" ? null : body, { status: 200, headers });
+}
+
 export default {
   async fetch(request) {
     const url = new URL(request.url);
@@ -40,6 +79,7 @@ export default {
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response("Method not allowed", { status: 405, headers: CORS });
     }
+    if (isCalendarPath(url.pathname)) return calendarResponse(request, url);
 
     const target = url.searchParams.get("url") || "";
     if (!target.startsWith(ALLOW_PREFIX)) return new Response("Not found", { status: 404, headers: CORS });

@@ -4,10 +4,11 @@
   "scripts": {
     "build:brand": "node build-brand-assets.mjs",
     "start": "node server.mjs",
-    "test": "node scripts/verify-meltdown-release.mjs && node --test preview-player.test.mjs",
+    "test": "node scripts/verify-meltdown-release.mjs && node --test preview-player.test.mjs calendar-feed.test.mjs",
     "verify:meltdown": "node scripts/verify-meltdown-release.mjs",
     "sync:claims": "node scripts/sync-exclusive-claims.mjs",
     "inspect:subscribers": "node scripts/inspect-subscribers.mjs",
+    "test:calendar": "node --test calendar-feed.test.mjs",
     "test:store": "node --test storefront.test.mjs",
     "test:subscribers": "node --test drop-subscribers.test.mjs"
   },

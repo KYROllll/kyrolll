@@ -271,34 +271,31 @@
   }
 
   function calendarButtonHTML(beat) {
-    return `<button class="yx-calendar-btn" type="button" data-yx-calendar="${esc(beat.id)}">ADD TO CALENDAR (.ICS)</button>`;
+    const sub = HELPERS.calendarSubscription ? HELPERS.calendarSubscription("beats") : null;
+    if (!sub || !sub.feed) {
+      return `<button class="yx-calendar-btn" type="button" data-yx-calendar="${esc(beat.id)}">ADD TO CALENDAR</button>`;
+    }
+    return `<button class="yx-calendar-btn" type="button" data-yx-calendar="${esc(beat.id)}" aria-expanded="false" aria-controls="yx-calendar-sub">ADD TO CALENDAR</button>
+        <div class="yx-calendar-sub" id="yx-calendar-sub" data-yx-calendar-sub hidden>
+          <a class="yx-calendar-sub__link" href="${esc(sub.webcal)}" data-yx-calendar-apple>APPLE / IOS / MACOS</a>
+          <a class="yx-calendar-sub__link" href="${esc(sub.google)}" target="_blank" rel="noopener noreferrer" data-yx-calendar-google>GOOGLE CALENDAR</a>
+          <p class="yx-calendar-sub__note">${esc(sub.note)}</p>
+        </div>`;
   }
 
-  function handOverCalendar(beat, trigger) {
-    const file = HELPERS.calendarFor ? HELPERS.calendarFor(beat, { kind: "beat" }) : null;
-    if (!file || !file.text) return false;
-    const blob = new Blob([file.text], { type: file.mime || "text/calendar;charset=utf-8" });
-    const href = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = href;
-    link.download = file.filename;
-    link.rel = "noopener";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(href), 4000);
-    if (trigger) {
-      trigger.dataset.calendarState = "added";
-      window.setTimeout(() => { delete trigger.dataset.calendarState; }, 2400);
-    }
+  function trackCalendarPick(beat, method, sub) {
     trackEvent("ics_download", {
       surface: "beat focus",
       category: "beats",
       itemSlug: String(beat.slug || beat.id || ""),
       itemName: String(beat.title || ""),
-      metadata: { kind: "beat", file: file.filename || "" }
+      metadata: {
+        kind: "beat",
+        channel: sub.channel || "beats",
+        method: method,
+        feed: sub.feed || ""
+      }
     });
-    return true;
   }
 
   function renderFocus(beat, keepAudio) {
@@ -493,7 +490,22 @@
     const beat = routed
       ? newest.find((item) => item.id === routed.id)
       : newest.find((item) => item.id === id || item.slug === id);
-    if (!beat) return;
+    if (!beat) {
+      /* A plug-in drop's calendar link uses the same ?focus=<slug> shape.
+         Route it to the unified TOOLS catalog where kyrolll MELTDOWN lives. */
+      const drop = window.KYROlll_PLUGIN_DROP || null;
+      const keys = drop
+        ? [drop.slug, drop.id, drop.model].map((value) => String(value || "").trim().toLowerCase()).filter(Boolean)
+        : [];
+      if (drop && keys.includes(String(id || "").trim().toLowerCase())) {
+        if (state.view !== "tools") setView("tools", false, false);
+        const url = new URL(location.href);
+        url.searchParams.delete("focus");
+        url.searchParams.set("view", "tools");
+        history.replaceState({ view: "tools" }, "", url.pathname + url.search);
+      }
+      return;
+    }
     if (state.beat && state.beat.id === beat.id) return;
     if (state.view !== "beats") setView("beats", false, false);
     if (push) {
@@ -928,17 +940,29 @@
   });
 
   focusPacks.addEventListener("click", (event) => {
+    const pick = event.target.closest("[data-yx-calendar-apple], [data-yx-calendar-google]");
+    if (pick) {
+      if (!state.beat) return;
+      const sub = HELPERS.calendarSubscription ? HELPERS.calendarSubscription("beats") : {};
+      const method = pick.hasAttribute("data-yx-calendar-apple") ? "apple" : "google";
+      trackCalendarPick(state.beat, method, sub);
+      return;
+    }
     const calendar = event.target.closest("[data-yx-calendar]");
     if (calendar) {
       if (!state.beat) return;
+      const panel = focusPacks.querySelector("[data-yx-calendar-sub]");
+      if (!panel) return;
+      const open = panel.hidden;
+      panel.hidden = !open;
+      calendar.setAttribute("aria-expanded", open ? "true" : "false");
       trackEvent("button_click", {
         surface: "beat focus",
         category: "beats",
         itemSlug: String(state.beat.slug || state.beat.id || ""),
         itemName: String(state.beat.title || ""),
-        metadata: { control: "add-to-calendar" }
+        metadata: { control: "calendar-subscribe" }
       });
-      handOverCalendar(state.beat, calendar);
       return;
     }
     const button = event.target.closest("[data-yx-pack]");

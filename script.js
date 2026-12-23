@@ -229,40 +229,38 @@ function trackEvent(event, details) {
   if (api && typeof api.track === "function") api.track(event, details);
 }
 
-/* A calendar-first reminder for a scheduled beat. It builds the .ics with the
-   shared catalog helper, so no download path or asset URL is ever included. */
+/* A calendar subscription for a scheduled beat. The relay feed keeps the
+   subscription live; no one-off .ics file is downloaded and no download path
+   or asset URL is ever included. */
 function beatCalendarHTML(beat) {
-  return `<button type="button" class="drop-calendar" data-beat-calendar="${attr(beat.id)}">
-        <span>ADD TO CALENDAR (.ICS)</span>
-      </button>`;
+  const helpers = window.KYROlll_HELPERS || {};
+  const sub = helpers.calendarSubscription ? helpers.calendarSubscription("beats") : null;
+  if (!sub || !sub.feed) {
+    return `<button type="button" class="drop-calendar" data-beat-calendar="${attr(beat.id)}">ADD TO CALENDAR</button>`;
+  }
+  return `<button type="button" class="drop-calendar" data-beat-calendar="${attr(beat.id)}" aria-expanded="false" aria-controls="beat-calendar-sub">ADD TO CALENDAR</button>
+        <div class="yx-calendar-sub" id="beat-calendar-sub" data-beat-calendar-sub="${attr(beat.id)}" hidden>
+          <a class="yx-calendar-sub__link" href="${attr(sub.webcal)}" data-beat-calendar-apple>APPLE / IOS / MACOS</a>
+          <a class="yx-calendar-sub__link" href="${attr(sub.google)}" target="_blank" rel="noopener noreferrer" data-beat-calendar-google>GOOGLE CALENDAR</a>
+          <p class="yx-calendar-sub__note">${attr(sub.note)}</p>
+        </div>`;
 }
 
-function handOverBeatCalendar(beat, trigger) {
+function trackBeatCalendarPick(beat, method) {
   const helpers = window.KYROlll_HELPERS || {};
-  const file = helpers.calendarFor ? helpers.calendarFor(beat, { kind: "beat" }) : null;
-  if (!file || !file.text) return false;
-  const blob = new Blob([file.text], { type: file.mime || "text/calendar;charset=utf-8" });
-  const href = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = href;
-  link.download = file.filename;
-  link.rel = "noopener";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(href), 4000);
-  if (trigger) {
-    trigger.dataset.calendarState = "added";
-    window.setTimeout(() => { delete trigger.dataset.calendarState; }, 2400);
-  }
+  const sub = helpers.calendarSubscription ? helpers.calendarSubscription("beats") : {};
   trackEvent("ics_download", {
     surface: "beat card",
     category: "beats",
     itemSlug: String((beat && (beat.slug || beat.id)) || ""),
     itemName: String((beat && beat.title) || ""),
-    metadata: { kind: "beat", file: file.filename || "" }
+    metadata: {
+      kind: "beat",
+      channel: sub.channel || "beats",
+      method: method,
+      feed: sub.feed || ""
+    }
   });
-  return true;
 }
 
 function downloadActionsHTML(beat, compact) {
@@ -620,22 +618,35 @@ window.addEventListener("popstate", () => {
 handleDeepHash();
 
 document.addEventListener("click", (e) => {
+  const pick = e.target.closest("[data-beat-calendar-apple], [data-beat-calendar-google]");
+  if (pick) {
+    const host = pick.closest("[data-beat-calendar-sub]");
+    const id = host ? host.getAttribute("data-beat-calendar-sub") : "";
+    const beat = id && window.KYROlll_HELPERS && window.KYROlll_HELPERS.beatById
+      ? window.KYROlll_HELPERS.beatById(id)
+      : null;
+    if (beat) trackBeatCalendarPick(beat, pick.hasAttribute("data-beat-calendar-apple") ? "apple" : "google");
+    return;
+  }
   const calendar = e.target.closest("[data-beat-calendar]");
   if (!calendar) return;
   e.preventDefault();
   const beat = (window.KYROlll_HELPERS && window.KYROlll_HELPERS.beatById)
     ? window.KYROlll_HELPERS.beatById(calendar.getAttribute("data-beat-calendar"))
     : null;
-  if (beat) {
-    trackEvent("button_click", {
-      surface: "beat card",
-      category: "beats",
-      itemSlug: String(beat.slug || beat.id || ""),
-      itemName: String(beat.title || ""),
-      metadata: { control: "add-to-calendar" }
-    });
-    handOverBeatCalendar(beat, calendar);
-  }
+  if (!beat) return;
+  const panel = document.getElementById("beat-calendar-sub");
+  if (!panel) return;
+  const open = panel.hidden;
+  panel.hidden = !open;
+  calendar.setAttribute("aria-expanded", open ? "true" : "false");
+  trackEvent("button_click", {
+    surface: "beat card",
+    category: "beats",
+    itemSlug: String(beat.slug || beat.id || ""),
+    itemName: String(beat.title || ""),
+    metadata: { control: "calendar-subscribe" }
+  });
 });
 
 grid.addEventListener("click", (e) => {

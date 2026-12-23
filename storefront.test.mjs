@@ -1059,7 +1059,9 @@ test('kyrolll MELTDOWN lives in TOOLS, locked until the countdown lands', async 
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await context.newPage();
   const errors = [];
+  const downloads = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  page.on('download', (download) => downloads.push(download.suggestedFilename()));
   await stubStudioNetwork(page);
 
   const releaseAt = Date.parse('2026-12-25T00:00:00+02:00');
@@ -1111,7 +1113,7 @@ test('kyrolll MELTDOWN lives in TOOLS, locked until the countdown lands', async 
   assert.match(locked.countdown, /^\d\d:\d\d:\d\d:\d\d$/, 'the locked card carries a D:H:M:S countdown');
   assert.equal(locked.countdowns, 1, 'the card carries one countdown, not a duplicate rail clock');
   assert.equal(locked.notifyButtons, 1, 'one clean registration CTA replaces the inline lock clutter');
-  assert.match(locked.ctaLabel, /RELEASE PASS \(\.ICS\)/i, 'the locked CTA hands over the .ics release pass');
+  assert.match(locked.ctaLabel, /ADD TO CALENDAR/i, 'the locked CTA opens the calendar subscription');
   assert.equal(locked.calendarButtons, 0, 'the calendar action lives inside the registration modal, not inline');
   assert.equal(locked.reminderButtons, 0, 'the duplicate SET REMINDER button is gone');
   assert.equal(locked.artSrc, null, 'no real plugin artwork is loaded before unlock');
@@ -1123,13 +1125,10 @@ test('kyrolll MELTDOWN lives in TOOLS, locked until the countdown lands', async 
   assert.equal(locked.audio, 0, 'the plugin drop has no beat player');
   assert.equal(locked.plaqueHidden, true, 'the build plaque stays closed while locked');
 
-  const [passDownload] = await Promise.all([
-    page.waitForEvent('download'),
-    page.locator('[data-meltdown-notify]').click(),
-  ]);
-  assert.match(passDownload.suggestedFilename(), /^kyrolll-MT-201-release-pass\.ics$/,
-    'the release CTA immediately hands over the pass/receipt without asking for an email');
+  await page.locator('[data-meltdown-notify]').click();
   await page.waitForSelector('.app-gate__sheet.notify-gate');
+  await page.waitForTimeout(120);
+  assert.equal(downloads.length, 0, 'the release CTA opens the subscription modal without downloading a one-off .ics');
   const dropModal = await page.evaluate(() => ({
     title: document.querySelector('#notify-gate-title')?.textContent,
     badge: document.querySelector('[data-notify-badge-id]')?.textContent,
@@ -1139,27 +1138,36 @@ test('kyrolll MELTDOWN lives in TOOLS, locked until the countdown lands', async 
     email: Boolean(document.querySelector('.app-gate__sheet #notify-gate-email')),
     optin: Boolean(document.querySelector('.app-gate__sheet #notify-gate-optin')),
     copy: document.querySelector('.app-gate__sheet .gate-panel__copy')?.textContent,
-    calendar: document.querySelector('.app-gate__sheet [data-meltdown-calendar]')?.textContent.trim(),
+    note: document.querySelector('.app-gate__sheet .notify-gate__calendar-note')?.textContent.trim(),
+    links: [...document.querySelectorAll('.app-gate__sheet [data-meltdown-calendar]')].map((el) => ({
+      kind: el.getAttribute('data-meltdown-calendar'),
+      label: el.textContent.trim(),
+      href: el.getAttribute('href'),
+      target: el.getAttribute('target'),
+    })),
     glass: getComputedStyle(document.querySelector('.app-gate__sheet')).backdropFilter,
   }));
   assert.equal(dropModal.badge, 'PLUGIN DROP // MT-201', 'the pass card carries the MT-201 drop identity');
-  assert.equal(dropModal.title, 'RELEASE PASS SAVED', 'the card opens as a saved pass/receipt, not an email gate');
+  assert.equal(dropModal.title, 'CALENDAR SUBSCRIPTION', 'the card opens as a calendar subscription, not an email gate');
   assert.equal(dropModal.pass, true, 'the card renders the visual release pass');
-  assert.equal(dropModal.passFile, 'kyrolll-MT-201-release-pass.ics', 'the pass names its real .ics file');
+  assert.equal(dropModal.passFile, 'kyrolll-calendar.ics', 'the pass names the calendar feed');
   assert.equal(dropModal.form, false, 'the MT-201 modal has no email form');
   assert.equal(dropModal.email, false, 'the MT-201 modal has no email field');
   assert.equal(dropModal.optin, false, 'the MT-201 modal has no marketing opt-in');
-  assert.match(dropModal.copy, /ICS REMINDER IS SAVED.*CALENDAR.*LOCKED.*NO EMAIL REQUIRED/i,
+  assert.match(dropModal.copy, /RELEASE TO YOUR CALENDAR.*LOCKED.*NO EMAIL REQUIRED/i,
     'the card explains what happens next without asking for an email');
-  assert.match(dropModal.calendar, /DOWNLOAD RELEASE PASS \(\.ICS\)/i, 'the card offers the .ics pass again');
+  assert.equal(dropModal.links.length, 2, 'the card offers two calendar subscription links');
+  const appleLink = dropModal.links.find((link) => link.kind === 'apple');
+  const googleLink = dropModal.links.find((link) => link.kind === 'google');
+  assert.match(appleLink.label, /APPLE \/ IOS \/ MACOS/i);
+  assert.equal(appleLink.href, 'webcal://kyrolll-relay.matan-mamadov-5567.workers.dev/calendar.ics?channel=plugins');
+  assert.match(googleLink.label, /GOOGLE CALENDAR/i);
+  assert.match(googleLink.href, /^https:\/\/calendar\.google\.com\/calendar\/r\?cid=/);
+  assert.equal(decodeURIComponent(googleLink.href.split('cid=')[1]), appleLink.href, 'Google subscribes to the same feed');
+  assert.equal(googleLink.target, '_blank');
+  assert.match(dropModal.note, /EXTERNAL CALENDARS REFRESH PERIODICALLY/i, 'the card carries the one-line refresh note');
   assert.match(dropModal.glass, /blur/, 'the card wears the dark-glass sheet as the MANAGER gate');
 
-  const [calendarDownload] = await Promise.all([
-    page.waitForEvent('download'),
-    page.locator('.app-gate__sheet [data-meltdown-calendar]').click(),
-  ]);
-  assert.match(calendarDownload.suggestedFilename(), /^kyrolll-MT-201-release-pass\.ics$/,
-    'the pass action hands over the same release pass file again');
   await page.locator('[data-notify-cancel]').click();
   await page.waitForFunction(() => !document.querySelector('.app-gate'));
 
@@ -1292,6 +1300,34 @@ test('a scheduled drop counts down and unlocks in place the second its clock lan
   assert.match(focused.playerLock, /PLAYER UNLOCKS/, 'the line promises the unlock without a clock hour');
   assert.equal(focused.audioSrc, null, 'the preview file is never attached before the drop');
   assert.equal(focused.playDisabled, true, 'the play control cannot be used before the drop');
+
+  const subscription = await page.evaluate(() => ({
+    label: document.querySelector('#yx-focus [data-yx-calendar]')?.textContent.trim(),
+    hidden: document.querySelector('#yx-focus [data-yx-calendar-sub]')?.hidden,
+    links: [...document.querySelectorAll('#yx-focus [data-yx-calendar-sub] a')].map((el) => ({
+      kind: el.hasAttribute('data-yx-calendar-apple') ? 'apple' : 'google',
+      label: el.textContent.trim(),
+      href: el.getAttribute('href'),
+      target: el.getAttribute('target'),
+    })),
+    note: document.querySelector('#yx-focus [data-yx-calendar-sub] .yx-calendar-sub__note')?.textContent.trim(),
+  }));
+  assert.match(subscription.label, /ADD TO CALENDAR/i, 'the scheduled record offers calendar subscription');
+  assert.equal(subscription.hidden, true, 'the subscription chooser starts closed');
+  assert.equal(subscription.links.length, 2, 'the chooser offers Apple and Google links');
+  const appleSub = subscription.links.find((link) => link.kind === 'apple');
+  const googleSub = subscription.links.find((link) => link.kind === 'google');
+  assert.equal(appleSub.href, 'webcal://kyrolll-relay.matan-mamadov-5567.workers.dev/calendar.ics?channel=beats');
+  assert.match(appleSub.label, /APPLE \/ IOS \/ MACOS/i);
+  assert.equal(decodeURIComponent(googleSub.href.split('cid=')[1]), appleSub.href, 'Google subscribes to the same feed');
+  assert.equal(googleSub.target, '_blank');
+  assert.equal(googleSub.label, 'GOOGLE CALENDAR');
+  assert.match(subscription.note, /EXTERNAL CALENDARS REFRESH PERIODICALLY/i, 'the one-line refresh note is shown');
+  await page.locator('#yx-focus [data-yx-calendar]').click();
+  assert.equal(await page.locator('#yx-focus [data-yx-calendar-sub]').isVisible(), true, 'the chooser opens inline');
+  assert.equal(await page.locator('#yx-focus [data-yx-calendar]').getAttribute('aria-expanded'), 'true');
+  await page.locator('#yx-focus [data-yx-calendar]').click();
+  assert.equal(await page.locator('#yx-focus [data-yx-calendar-sub]').isVisible(), false, 'a second press closes the chooser');
 
   /* Even a scripted press on the locked control streams nothing: the audio
      element has no source and stays paused. */
@@ -3178,12 +3214,7 @@ test('the plugin drop notify gate is calendar-only and records anonymous analyti
   // The MELTDOWN drop carries MT-201, its release date and a drop-only opt-in.
   await page.goto(`${base}/?view=tools&now=${encodeURIComponent(NOW)}`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#yx-tools:not([hidden])');
-  const [dropPass] = await Promise.all([
-    page.waitForEvent('download'),
-    page.locator('[data-meltdown-notify]').click(),
-  ]);
-  assert.match(dropPass.suggestedFilename(), /^kyrolll-MT-201-release-pass\.ics$/,
-    'the drop CTA downloads the pass before any email is entered');
+  await page.locator('[data-meltdown-notify]').click();
   await page.waitForSelector('.app-gate__sheet');
   const dropGate = await page.evaluate(() => ({
     kicker: document.querySelector('.app-gate__sheet .gate-panel__kicker')?.textContent.trim(),
@@ -3195,23 +3226,33 @@ test('the plugin drop notify gate is calendar-only and records anonymous analyti
     form: Boolean(document.querySelector('.app-gate__sheet [data-notify-form]')),
     input: Boolean(document.querySelector('.app-gate__sheet #notify-gate-email')),
     optin: Boolean(document.querySelector('.app-gate__sheet #notify-gate-optin')),
-    calendar: document.querySelector('.app-gate__sheet [data-meltdown-calendar]')?.textContent.trim(),
+    note: document.querySelector('.app-gate__sheet .notify-gate__calendar-note')?.textContent.trim(),
+    links: [...document.querySelectorAll('.app-gate__sheet [data-meltdown-calendar]')].map((el) => ({
+      kind: el.getAttribute('data-meltdown-calendar'),
+      label: el.textContent.trim(),
+      href: el.getAttribute('href'),
+      target: el.getAttribute('target'),
+    })),
   }));
   assert.match(dropGate.kicker, /MELTDOWN.*MT-201/i, 'the drop card names the product and drop id');
   assert.match(dropGate.kickerLogo, /assets\/kyrolll-logo\.png/, 'the drop card header wears the real brand logo component');
   assert.equal(dropGate.badge, 'PLUGIN DROP // MT-201', 'the drop badge is the MT-201 plugin drop');
   assert.match(dropGate.badgeNote, /25 DEC 2026/, 'the drop badge shows the release date');
-  assert.equal(dropGate.title, 'RELEASE PASS SAVED');
-  assert.match(dropGate.copy, /MELTDOWN \(MT-201\).*ICS REMINDER.*CALENDAR.*LOCKED.*NO EMAIL REQUIRED/i,
+  assert.equal(dropGate.title, 'CALENDAR SUBSCRIPTION');
+  assert.match(dropGate.copy, /RELEASE TO YOUR CALENDAR.*LOCKED.*NO EMAIL REQUIRED/i,
     'the card explains the next step with no email ask');
   assert.equal(dropGate.form, false, 'the MT-201 modal has no email form');
   assert.equal(dropGate.input, false, 'the MT-201 modal has no email input');
   assert.equal(dropGate.optin, false, 'the MT-201 modal has no marketing opt-in');
-  assert.match(dropGate.calendar, /DOWNLOAD RELEASE PASS \(\.ICS\)/i, 'the modal offers the .ics again');
+  assert.equal(dropGate.links.length, 2, 'the modal offers the Apple and Google subscription helpers');
+  assert.equal(dropGate.links.find((link) => link.kind === 'apple')?.href,
+    'webcal://kyrolll-relay.matan-mamadov-5567.workers.dev/calendar.ics?channel=plugins');
+  assert.match(dropGate.links.find((link) => link.kind === 'google')?.href || '',
+    /^https:\/\/calendar\.google\.com\/calendar\/r\?cid=webcal%3A%2F%2Fkyrolll-relay\.matan-mamadov-5567\.workers\.dev%2Fcalendar\.ics%3Fchannel%3Dplugins$/);
+  assert.match(dropGate.note, /EXTERNAL CALENDARS REFRESH PERIODICALLY/i);
 
-  await page.waitForFunction(() => true);
   await page.waitForTimeout(120);
-  assert.ok(posts.length >= 3, 'the click records button, .ics and modal events');
+  assert.ok(posts.length >= 2, 'the click records button and modal events');
   for (const post of posts) {
     assert.match(post.url, /track_site_event$/, 'the MT-201 flow posts only anonymous analytics, never a subscriber');
     assert.equal(post.body.p_email, undefined, 'analytics carries no email field');
@@ -3219,21 +3260,32 @@ test('the plugin drop notify gate is calendar-only and records anonymous analyti
   }
   const events = posts.map((post) => post.body.p_event);
   assert.ok(events.includes('button_click'), 'the CTA click is counted');
-  assert.ok(events.includes('ics_download'), 'the .ics download is counted');
   assert.ok(events.includes('modal_open'), 'the modal open is counted');
+  assert.equal(events.includes('ics_download'), false, 'opening the modal downloads nothing');
+
+  await page.evaluate(() => {
+    const link = document.querySelector('.app-gate__sheet [data-meltdown-calendar="apple"]');
+    link.addEventListener('click', (event) => event.preventDefault(), { once: true, capture: true });
+    link.click();
+  });
+  await page.waitForTimeout(80);
   const icsPost = posts.find((post) => post.body.p_event === 'ics_download');
+  assert.ok(icsPost, 'choosing the Apple subscription records one anonymous event');
   assert.equal(icsPost.body.p_category, 'app_and_drops');
   assert.equal(icsPost.body.p_item_slug, 'meltdown-mt-201');
   assert.equal(icsPost.body.p_metadata.dropId, 'MT-201');
+  assert.equal(icsPost.body.p_metadata.method, 'apple');
+  assert.equal(icsPost.body.p_metadata.channel, 'plugins');
+  assert.match(icsPost.body.p_metadata.feed, /\/calendar\.ics\?channel=plugins$/);
 
-  const [againDownload] = await Promise.all([
-    page.waitForEvent('download'),
-    page.locator('.app-gate__sheet [data-meltdown-calendar]').click(),
-  ]);
-  assert.match(againDownload.suggestedFilename(), /^kyrolll-MT-201-release-pass\.ics$/);
+  await page.evaluate(() => {
+    const link = document.querySelector('.app-gate__sheet [data-meltdown-calendar="google"]');
+    link.addEventListener('click', (event) => event.preventDefault(), { once: true, capture: true });
+    link.click();
+  });
   await page.waitForTimeout(80);
   assert.equal(posts.filter((post) => post.body.p_event === 'ics_download').length, 2,
-    'each .ics hand-over bumps the ics_download counter');
+    'each subscription pick bumps the ics_download counter');
   await page.locator('[data-notify-cancel]').click();
 
   // MELTDOWN is the only notify gate inside TOOLS; SOUL carries none.

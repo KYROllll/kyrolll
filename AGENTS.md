@@ -956,11 +956,15 @@ reader, and it uses the service-role key.
   `announce:drops` / `sync:resend` script, no Resend webhook or Edge Function, and no
   scheduled sync Action. `scripts/send-drop-announcement.mjs` remains only as a legacy
   module whose pure helpers `drop-subscribers.test.mjs` imports; its CLI refuses to send
-  and prints that marketing broadcasts are disabled. Reminders are calendar-first:
-  `KYROlll_HELPERS.calendarFor(item)` in `catalog.js` builds the one `.ics` shape for
-  beats and plugin drops (including MELTDOWN MT-201 on 2026-12-25 in
-  `Asia/Jerusalem`) with clean titles and no download/asset URLs, and the storefront,
-  beat card and studio modal hand that file over without an email step.
+  and prints that marketing broadcasts are disabled. Reminders are calendar
+  subscriptions now: the relay Worker serves a dynamic feed at `/calendar.ics`
+  (`?channel=all|beats|plugins`) for scheduled beats, their stems and plug-in drops
+  (including MELTDOWN MT-201 on 2026-12-25 in `Asia/Jerusalem`), with stable UIDs,
+  `SEQUENCE`, `VALARM` reminders and `https://www.kyrolll.store/?focus=<slug>` links.
+  `KYROlll_HELPERS.calendarSubscription(channel)` in `catalog.js` builds the
+  `webcal://` Apple/iOS/macOS link and the Google Calendar add-by-URL helper; the
+  storefront, beat card and studio modal show those links and a one-line refresh
+  note without an email step or a one-off `.ics` download.
 - `drop-subscribers.test.mjs` (`npm run test:subscribers`) covers all of it offline: both
   migrations' contract, the bridge's normalisation, section defaulting, metadata cleaning,
   skip and error paths, the two gate wirings, the ticket RPC, and the legacy broadcast
@@ -976,9 +980,10 @@ reader, and it uses the service-role key.
   `beat_action`, `plugin_action`, no email field, never rejects, skipped when
   Supabase is off); `studio.js`, `script.js` and `storefront.js` call it for
   button clicks, .ics downloads, modal opens and beat/plugin actions. The
-  MELTDOWN MT-201 modal is calendar-only: its CTA reads `RELEASE PASS (.ICS)`,
-  it hands over the `.ics` immediately and explains the next step with no email
-  field, no marketing opt-in and no subscriber write.
+  MELTDOWN MT-201 modal is calendar-only: its CTA reads `ADD TO CALENDAR`,
+  it opens the subscription links (Apple `webcal://` and Google helper) and
+  explains the next step with no email field, no marketing opt-in and no
+  subscriber write.
 
 ## Free downloads, the package menu and the gates
 
@@ -1044,7 +1049,9 @@ payment gateway.
   `deliverablesFor(beatId, packageId)`, `creditFor(beat)`, `sampleCreditFor(beat)`, `videoFor(beatId)` and
   `newsletterEndpoint()`,
   plus the scheduled-release clock: `now()`, `releaseAt(beat)`, `isReleased(beat[, at])`,
-  `msUntilRelease(beat[, at])`, `formatCountdown(ms)` and `releaseLabel(beat)`.
+  `msUntilRelease(beat[, at])`, `formatCountdown(ms)` and `releaseLabel(beat)`, and the
+  calendar subscription helpers `calendarFeedUrl(channel)`, `webcalFeedUrl(channel)`,
+  `calendarSubscription(channel)` and `calendarRefreshNote`.
 - A beat may carry `releaseAt` (an ISO instant with its own offset) and a `releaseLabel`.
   That makes it a **scheduled drop**: until the store's clock reaches the instant, the
   catalog tile shows a monochrome countdown pill and nothing else — the universal label
@@ -1410,8 +1417,10 @@ never arrive half-empty:
   the relay; only a `204` uses it, so a static host (no `server.mjs`) keeps the direct link as its
   fallback.
   `worker/media-relay.js` is the static-host half: a tiny Cloudflare Worker that streams the same
-  release asset with the exact studio `Content-Disposition`. Point `window.KYROlll_MEDIA_RELAY`
-  (in `catalog.js`) at the deployed Worker; `?relay=<url>` overrides it for a test. `wrangler`
+  release asset with the exact studio `Content-Disposition` and serves the dynamic calendar feed
+  at `/calendar.ics` (schedule table in `worker/calendar.js`, no release assets touched). Point
+  `window.KYROlll_MEDIA_RELAY` (in `catalog.js`) at the deployed Worker; `?relay=<url>` overrides it
+  for a test, and `window.KYROlll_CALENDAR_RELAY` overrides the calendar feed. `wrangler`
   prints the URL on deploy, and `worker/README.md` has the steps. GitHub rewrites spaces and
   parentheses in asset names to dots and sends no CORS headers, so without the relay a static
   host can only save the asset's own name — the relay is the supported way to get the full studio
@@ -1723,6 +1732,11 @@ on the next seed fetch. There is no client-side unlock path. To exercise the liv
 `window.KYROlll_EXCLUSIVE_SYNC = { enabled: true, topic: "…" }` before `catalog.js` runs.
 
 Tests that ship with the repo:
+- `calendar-feed.test.mjs` is `node:test` based and needs no browser or network:
+  `node --test calendar-feed.test.mjs` (`npm run test:calendar`). It covers the
+  Worker's calendar feed: UID stability, `SEQUENCE` bumps, `Asia/Jerusalem`
+  timezone conversion, channel filtering, ICS escaping and the catalog
+  subscription helpers.
 - `drop-subscribers.test.mjs` is `node:test` based and needs no browser or network:
   `node --test drop-subscribers.test.mjs` (`npm run test:subscribers`).
 - `preview-player.test.mjs` is `node:test` based and needs no browser:

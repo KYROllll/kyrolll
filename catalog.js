@@ -110,6 +110,44 @@
   window.KYROlll_MEDIA_RELAY = window.KYROlll_MEDIA_RELAY ||
     "https://kyrolll-relay.matan-mamadov-5567.workers.dev";
 
+  // The calendar subscription feed lives on the same relay Worker at
+  // `/calendar.ics`. The website never downloads a one-off .ics file: Apple /
+  // iOS / macOS open the `webcal://` subscription, and Google Calendar opens
+  // its add-by-URL helper pointing at the same feed. External calendars refresh
+  // on their own schedule, so the UI says so in one line.
+  window.KYROlll_CALENDAR_RELAY = window.KYROlll_CALENDAR_RELAY ||
+    window.KYROlll_MEDIA_RELAY || "";
+  const CALENDAR_FEED_PATH = "/calendar.ics";
+  const CALENDAR_REFRESH_NOTE =
+    "EXTERNAL CALENDARS REFRESH PERIODICALLY — NEW DROPS APPEAR AFTER THE NEXT SYNC.";
+  function normalizeCalendarChannel(value) {
+    const raw = String(value == null ? "" : value).trim().toLowerCase();
+    if (raw === "beats" || raw === "beat") return "beats";
+    if (raw === "plugins" || raw === "plugin") return "plugins";
+    return "all";
+  }
+  function calendarFeedUrl(channel) {
+    const base = String(window.KYROlll_CALENDAR_RELAY || window.KYROlll_MEDIA_RELAY || "")
+      .trim().replace(/\/+$/, "");
+    if (!base) return "";
+    return base + CALENDAR_FEED_PATH + "?channel=" + normalizeCalendarChannel(channel);
+  }
+  function calendarSubscription(channel) {
+    const selected = normalizeCalendarChannel(channel);
+    const feed = calendarFeedUrl(selected);
+    const webcal = feed ? feed.replace(/^https:\/\//i, "webcal://") : "";
+    const google = webcal
+      ? "https://calendar.google.com/calendar/r?cid=" + encodeURIComponent(webcal)
+      : "";
+    return {
+      channel: selected,
+      feed: feed,
+      webcal: webcal,
+      google: google,
+      note: CALENDAR_REFRESH_NOTE
+    };
+  }
+
   // A drop with an original hand-drawn cover declares it on the beat itself
   // (`coverArt: "assets/BEAT COVERR.PNG"`, or an image entry in its exclusive
   // deliverables). That single flag makes the artwork file part of the
@@ -1409,6 +1447,14 @@
     releaseLabel: releaseLabel,
     // Shared .ics reminder generator for beats and plugin drops (no DOM).
     calendarFor: calendarFor,
+    // Calendar subscription URLs for a channel (`beats`, `plugins` or `all`).
+    calendarFeedUrl: calendarFeedUrl,
+    webcalFeedUrl(channel) {
+      const url = calendarFeedUrl(channel);
+      return url ? url.replace(/^https:\/\//i, "webcal://") : "";
+    },
+    calendarSubscription: calendarSubscription,
+    calendarRefreshNote: CALENDAR_REFRESH_NOTE,
     // The exclusive-rights register: `isExclusiveLocked` answers whether the
     // beat has been claimed, `isExclusiveOwned` answers whether this browser is
     // the buyer, and `exclusiveClaim` returns the recorded claim. `lockExclusive`
