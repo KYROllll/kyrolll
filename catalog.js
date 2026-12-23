@@ -455,7 +455,7 @@
       slug: "cochise-type-beat",
       title: "[FREE 100%] COCHISE TYPE BEAT",
       shortTitle: "COCHISE TYPE BEAT",
-      img: "assets/beat3.png",
+      img: "assets/cochise-type-beat.webp",
       bpm: 120,
       key: "C",
       preview: "https://github.com/KYROllll/KYROlll/releases/download/media-v1/cochise-type-beat.mp3",
