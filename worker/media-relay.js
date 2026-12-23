@@ -44,6 +44,25 @@ function dispositionName(raw) {
     .slice(0, 200);
 }
 
+const MEDIA_TYPES = {
+  mp3: "audio/mpeg",
+  wav: "audio/wav",
+  m4a: "audio/mp4",
+  ogg: "audio/ogg",
+  zip: "application/zip",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp"
+};
+
+function mediaTypeFor(target, upstreamType) {
+  const type = String(upstreamType || "").trim().toLowerCase();
+  if (type && type !== "application/octet-stream" && type !== "binary/octet-stream") return type;
+  const ext = (String(target).split("?")[0].match(/\.([a-z0-9]+)$/i) || ["", ""])[1].toLowerCase();
+  return MEDIA_TYPES[ext] || "application/octet-stream";
+}
+
 function isCalendarPath(pathname) {
   return pathname === CALENDAR_PATH || pathname === CALENDAR_PATH + "/";
 }
@@ -97,14 +116,15 @@ export default {
     }
 
     const name = dispositionName(url.searchParams.get("name"));
+    const inline = url.searchParams.get("inline") === "1";
     const out = new Headers(CORS);
-    out.set("content-type", upstream.headers.get("content-type") || "application/octet-stream");
+    out.set("content-type", mediaTypeFor(target, upstream.headers.get("content-type")));
     const length = upstream.headers.get("content-length");
     if (length) out.set("content-length", length);
     const contentRange = upstream.headers.get("content-range");
     if (contentRange) out.set("content-range", contentRange);
     out.set("accept-ranges", upstream.headers.get("accept-ranges") || "bytes");
-    if (name) out.set("content-disposition", 'attachment; filename="' + name + '"');
+    if (name) out.set("content-disposition", (inline ? "inline" : "attachment") + '; filename="' + name + '"');
 
     return new Response(request.method === "HEAD" ? null : upstream.body, {
       status: upstream.status,

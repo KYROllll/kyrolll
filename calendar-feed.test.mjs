@@ -217,6 +217,41 @@ test("the Worker serves calendar.ics with calendar headers and balanced caching"
   assert.equal(probe.status, 204);
 });
 
+test("the media relay serves a playable preview with CORS, inline disposition and audio type", async () => {
+  const originalFetch = globalThis.fetch;
+  let forwarded = null;
+  globalThis.fetch = async (target, options) => {
+    forwarded = { target, options };
+    return new Response(new Uint8Array([1, 2, 3, 4]), {
+      status: 206,
+      headers: {
+        "content-type": "application/octet-stream",
+        "content-length": "4",
+        "content-range": "bytes 0-3/4",
+        "accept-ranges": "bytes"
+      }
+    });
+  };
+  try {
+    const asset = "https://github.com/KYROllll/KYROlll/releases/download/media-v1/cochise-type-beat.mp3";
+    const requestUrl = "https://relay.test/?url=" + encodeURIComponent(asset) +
+      "&name=" + encodeURIComponent("cochise-type-beat.mp3") + "&inline=1";
+    const response = await worker.fetch(new Request(requestUrl, { headers: { Range: "bytes=0-3" } }));
+    assert.equal(response.status, 206);
+    assert.equal(forwarded.target, asset, "only the allowlisted release asset is fetched");
+    assert.equal(forwarded.options.headers.Range, "bytes=0-3", "range requests are forwarded for playback");
+    assert.equal(response.headers.get("access-control-allow-origin"), "*", "CORS is set for Web Audio and fetch");
+    assert.equal(response.headers.get("content-type"), "audio/mpeg", "a generic upstream type becomes playable audio");
+    assert.equal(response.headers.get("content-disposition"), 'inline; filename="cochise-type-beat.mp3"', "the preview plays inline");
+    assert.equal((await response.arrayBuffer()).byteLength, 4);
+
+    const download = await worker.fetch(new Request("https://relay.test/?url=" + encodeURIComponent(asset) + "&name=" + encodeURIComponent("kyrolll - SORY.mp3")));
+    assert.equal(download.headers.get("content-disposition"), 'attachment; filename="kyrolll - SORY.mp3"', "a hand-over still keeps the studio filename as an attachment");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("the catalog builds kyrolll webcal and Google Calendar subscription helpers", () => {
   const window = loadCatalog();
   const helpers = window.KYROlll_HELPERS;

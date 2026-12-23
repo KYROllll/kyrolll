@@ -1398,6 +1398,33 @@
     };
   }
 
+  /* Media that lives on the GitHub Release is served through the relay Worker,
+     which adds CORS headers and a playable content type. GitHub's own asset
+     response is `application/octet-stream` with `nosniff` and an attachment
+     disposition, which a browser media element refuses. */
+  function mediaRelayBase() {
+    const candidates = [window.KYROlll_MEDIA_RELAY];
+    try {
+      if (typeof location !== "undefined" && location.search) {
+        candidates.push(new URLSearchParams(location.search).get("relay"));
+      }
+    } catch (error) { /* ignore */ }
+    for (let i = 0; i < candidates.length; i += 1) {
+      const base = String(candidates[i] || "").trim().replace(/\/+$/, "");
+      if (base) return base;
+    }
+    return "";
+  }
+  function previewUrlFor(beat) {
+    const raw = String((beat && beat.preview) || "").trim();
+    if (!raw || !/^https?:\/\//i.test(raw)) return raw;
+    const base = mediaRelayBase();
+    if (!base) return raw;
+    const fileName = raw.split("?")[0].split("/").pop() || "preview.mp3";
+    return base + "?url=" + encodeURIComponent(raw) +
+      "&name=" + encodeURIComponent(fileName) + "&inline=1";
+  }
+
   window.KYROlll_HELPERS = {
     escapeHTML(value) {
       return String(value == null ? "" : value).replace(/[&<>"']/g, (char) => ({
@@ -1465,6 +1492,14 @@
       const beat = window.KYROlll_HELPERS.beatById(beatId);
       if (beat && isReleased(beat)) return beat.youtube || window.KYROlll_YOUTUBE_CHANNEL;
       return window.KYROlll_YOUTUBE_CHANNEL;
+    },
+    // A beat's playable preview URL: local previews stay as authored, and a
+    // remote release asset is routed through the CORS media relay.
+    previewUrl(beatId) {
+      const beat = typeof beatId === "string"
+        ? window.KYROlll_HELPERS.beatById(beatId)
+        : beatId;
+      return previewUrlFor(beat);
     },
     // Where the email gate posts a new subscriber, or "" when no provider is
     // configured yet (the gate then stays local-only).

@@ -802,7 +802,7 @@
     }
     state.play.disabled = false;
     state.audio.preload = "none";
-    state.audio.src = beat.preview;
+    state.audio.src = HELPERS.previewUrl ? HELPERS.previewUrl(beat) : beat.preview;
     state.audio.load();
   }
 

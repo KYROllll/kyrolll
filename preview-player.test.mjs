@@ -116,6 +116,24 @@ test("the fifth release is scheduled, packaged and pointed at the free-download 
   ]);
 });
 
+test("the COCHISE preview plays through the CORS media relay while local previews stay local", () => {
+  const { window } = catalogContextFor();
+  const helpers = window.KYROlll_HELPERS;
+  const cochise = helpers.beatById("cochise-type-beat");
+  assert.equal(cochise.preview, "https://github.com/KYROllll/KYROlll/releases/download/media-v1/cochise-type-beat.mp3",
+    "the catalog keeps the stable release URL");
+  const relayed = helpers.previewUrl(cochise);
+  assert.match(relayed, /^https:\/\/kyrolll-relay\.matan-mamadov-5567\.workers\.dev\?url=/, "a remote preview resolves through the relay");
+  assert.match(relayed, /cochise-type-beat\.mp3/, "the release asset is encoded into the relay URL");
+  assert.match(relayed, /[&?]inline=1$/, "the preview asks for inline media, not a download");
+  assert.equal(helpers.previewUrl(helpers.beatById("adll")), "assets/previews/adll.mp3",
+    "a local preview needs no relay");
+  const script = readFileSync(new URL("./script.js", import.meta.url), "utf8");
+  const storefront = readFileSync(new URL("./storefront.js", import.meta.url), "utf8");
+  assert.match(script, /helpers\.previewUrl \?\s*helpers\.previewUrl\(beat\)\s*:\s*beat\.preview/, "the beat card resolves the preview helper");
+  assert.match(storefront, /HELPERS\.previewUrl \?\s*HELPERS\.previewUrl\(beat\)\s*:\s*beat\.preview/, "the focus player resolves the preview helper");
+});
+
 test("the re-ingested ADLL beat is scheduled for today at 19:00 with its graffiti-splatter pressing", () => {
   const { window } = catalogContextFor();
   const catalog = window.KYROlll_CATALOG;
