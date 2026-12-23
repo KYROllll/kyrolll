@@ -448,13 +448,13 @@
         ]
       }
     },
-    // COCHISE TYPE BEAT — scheduled drop tonight at 23:00 (Israel time).
+    // COCHISE TYPE BEAT - SORY — scheduled drop tonight at 23:00 (Israel time).
     // Heavy WAV/stems stay on the GitHub Release; only the artwork is local.
     {
       id: "cochise-type-beat",
       slug: "cochise-type-beat",
-      title: "[FREE 100%] COCHISE TYPE BEAT",
-      shortTitle: "COCHISE TYPE BEAT",
+      title: "[FREE 100%] COCHISE TYPE BEAT - SORY",
+      shortTitle: "SORY",
       img: "assets/cochise-type-beat.webp",
       bpm: 120,
       key: "C",
@@ -463,9 +463,9 @@
       releaseAt: "2026-12-23T23:00:00+02:00",
       deliverables: {
         exclusive: [
-          { file: "https://github.com/KYROllll/KYROlll/releases/download/media-v1/cochise-type-beat.mp3", name: "kyrolll - COCHISE TYPE BEAT (120 BPM - C).mp3", label: "UNTAGGED MP3" },
-          { file: "https://github.com/KYROllll/KYROlll/releases/download/media-v1/cochise-type-beat.wav", name: "kyrolll - COCHISE TYPE BEAT (120 BPM - C).wav", label: "HIGH-QUALITY WAV" },
-          { file: "https://github.com/KYROllll/KYROlll/releases/download/media-v1/cochise-type-beat-stems.zip", name: "kyrolll - COCHISE TYPE BEAT (120 BPM - C) - TRACKED STEMS.zip", label: "TRACKED STEMS" }
+          { file: "https://github.com/KYROllll/KYROlll/releases/download/media-v1/cochise-type-beat.mp3", name: "kyrolll - SORY (120 BPM - C).mp3", label: "UNTAGGED MP3" },
+          { file: "https://github.com/KYROllll/KYROlll/releases/download/media-v1/cochise-type-beat.wav", name: "kyrolll - SORY (120 BPM - C).wav", label: "HIGH-QUALITY WAV" },
+          { file: "https://github.com/KYROllll/KYROlll/releases/download/media-v1/cochise-type-beat-stems.zip", name: "kyrolll - SORY (120 BPM - C) - TRACKED STEMS.zip", label: "TRACKED STEMS" }
         ]
       }
     }

@@ -146,12 +146,13 @@ export const CALENDAR_DROPS = [
     slug: "cochise-type-beat",
     kind: "beat",
     channel: "beats",
-    title: "[FREE 100%] COCHISE TYPE BEAT",
+    title: "[FREE 100%] COCHISE TYPE BEAT - SORY",
+    shortTitle: "SORY",
     releaseAt: "2026-12-23T23:00:00+02:00",
     timezone: CALENDAR_TIMEZONE,
     bpm: 120,
     key: "C",
-    sequence: 1
+    sequence: 2
   },
   {
     slug: "meltdown",
