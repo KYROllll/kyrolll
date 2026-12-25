@@ -569,7 +569,7 @@
       itemId: info.slug,
       itemTitle: dropName,
       calendar: true,
-      calendarNote: "EXTERNAL CALENDARS REFRESH PERIODICALLY — NEW DROPS APPEAR AFTER THE NEXT SYNC."
+      calendarNote: "EXTERNAL CALENDARS REFRESH PERIODICALLY — SET AUTO-REFRESH TO EVERY 5 MINUTES (OR EVERY HOUR)."
     };
   }
 
@@ -608,15 +608,14 @@
         const sub = dropCalendarSubscription();
         const helpers = window.KYROlll_HELPERS || {};
         const sync = typeof helpers.calendarSyncMarkup === "function" ? helpers.calendarSyncMarkup(sub.feed) : "";
-        const tip = info.calendarTip || sub.tip || helpers.calendarRefreshTip || "";
         return '<div class="notify-gate__calendar">' +
             '<div class="notify-gate__calendar-links">' +
               '<a class="notify-gate__calendar-btn" href="' + escapeHTML(sub.webcal) + '" data-meltdown-calendar="apple">APPLE / IOS / MACOS</a>' +
               '<a class="notify-gate__calendar-btn" href="' + escapeHTML(sub.google) + '" target="_blank" rel="noopener noreferrer" data-meltdown-calendar="google">GOOGLE CALENDAR</a>' +
+              '<button type="button" class="notify-gate__calendar-btn" data-calendar-copy="' + escapeHTML(sub.feed) + '">COPY URL</button>' +
             '</div>' +
             sync +
             '<p class="notify-gate__calendar-note">' + escapeHTML(info.calendarNote || sub.note) + '</p>' +
-            '<p class="notify-gate__calendar-tip">' + escapeHTML(tip) + '</p>' +
           '</div>';
       })() +
       '<p class="notify-gate__badge" data-notify-badge>' +

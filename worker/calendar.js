@@ -15,7 +15,7 @@ export const CALENDAR_TIMEZONE = "Asia/Jerusalem";
 export const CALENDAR_CHANNELS = ["all", "beats", "plugins"];
 export const CALENDAR_PATH = "/calendar.ics";
 export const CALENDAR_REFRESH_NOTE =
-  "EXTERNAL CALENDARS REFRESH PERIODICALLY — NEW DROPS APPEAR AFTER THE NEXT SYNC.";
+  "EXTERNAL CALENDARS REFRESH PERIODICALLY — SET AUTO-REFRESH TO EVERY 5 MINUTES (OR EVERY HOUR).";
 export const CALENDAR_CACHE_CONTROL =
   "public, max-age=300, s-maxage=300, stale-while-revalidate=3600";
 

@@ -127,9 +127,8 @@
     window.KYROlll_MEDIA_RELAY || "";
   const CALENDAR_FEED_PATH = "/calendar.ics";
   const CALENDAR_REFRESH_NOTE =
-    "EXTERNAL CALENDARS REFRESH PERIODICALLY — NEW DROPS APPEAR AFTER THE NEXT SYNC.";
-  const CALENDAR_REFRESH_TIP =
-    "APPLE CALENDAR DEFAULTS TO EVERY WEEK UNDER INFO -> AUTO-REFRESH — SWITCH TO EVERY 5 MINUTES (OR EVERY HOUR) TO SURFACE NEW DROPS FASTER.";
+    "EXTERNAL CALENDARS REFRESH PERIODICALLY — SET AUTO-REFRESH TO EVERY 5 MINUTES (OR EVERY HOUR).";
+  const CALENDAR_REFRESH_TIP = "";
   function normalizeCalendarChannel(value) {
     const raw = String(value == null ? "" : value).trim().toLowerCase();
     if (raw === "beats" || raw === "beat") return "beats";
@@ -174,47 +173,19 @@
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char];
     });
   }
-  /* The compact three-step sync loop shared by every calendar subscription
-     surface: subscribed kyrolll feed -> periodic auto-refresh pulse -> a new
-     drop (SORY / MELTDOWN) arriving automatically. Motion is CSS-only and
-     stops under prefers-reduced-motion, where both drops rest visible. */
+  /* One compact live-sync pulse shared by every calendar subscription surface:
+     a quiet strip that shows the feed updating and the newest drops arriving,
+     without a tutorial. Motion is CSS-only and rests under reduced motion. */
   function calendarSyncMarkup(feed) {
     const url = String(feed || calendarFeedUrl("all"));
-    const label = "SUBSCRIBED kyrolll FEED " + url +
-      " -> PERIODIC AUTO-REFRESH PULSE -> NEW DROP SORY / MELTDOWN APPEARING AUTOMATICALLY";
+    const label = "LIVE SYNC — NEW DROPS SORY AND MELTDOWN APPEAR AUTOMATICALLY FROM " + url + ".";
     return '<div class="yx-calendar-sync" role="img" aria-label="' + escapeCalendarMarkup(label) + '">' +
         '<span class="yx-calendar-sync__rail" aria-hidden="true"><span class="yx-calendar-sync__rail-dot"></span></span>' +
-        '<div class="yx-calendar-sync__step yx-calendar-sync__step--feed">' +
-          '<span class="yx-calendar-sync__node" aria-hidden="true">' +
-            '<svg class="yx-calendar-sync__icon" viewBox="0 0 24 24" focusable="false"><rect x="3.5" y="5" width="17" height="15" rx="1.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path class="yx-calendar-sync__check" d="M8.3 14.4l2.3 2.3 4.9-5.2"/></svg>' +
-          '</span>' +
-          '<span class="yx-calendar-sync__body">' +
-            '<span class="yx-calendar-sync__label"><span class="yx-calendar-sync__num">01</span>SUBSCRIBED <span class="brand-name">kyrolll</span> FEED</span>' +
-            '<span class="yx-calendar-sync__feed">' + escapeCalendarMarkup(url) + '</span>' +
-          '</span>' +
-        '</div>' +
-        '<div class="yx-calendar-sync__step yx-calendar-sync__step--refresh">' +
-          '<span class="yx-calendar-sync__node" aria-hidden="true">' +
-            '<svg class="yx-calendar-sync__icon yx-calendar-sync__icon--refresh" viewBox="0 0 24 24" focusable="false"><path d="M19.5 12a7.5 7.5 0 0 1-12.9 5.2"/><path d="M4.5 12a7.5 7.5 0 0 1 12.9-5.2"/><path d="M17.4 3.6v3.2h-3.2"/><path d="M6.6 20.4v-3.2h3.2"/></svg>' +
-          '</span>' +
-          '<span class="yx-calendar-sync__body">' +
-            '<span class="yx-calendar-sync__label"><span class="yx-calendar-sync__num">02</span>PERIODIC AUTO-REFRESH</span>' +
-            '<span class="yx-calendar-sync__meta">SYNC PULSE</span>' +
-          '</span>' +
-        '</div>' +
-        '<div class="yx-calendar-sync__step yx-calendar-sync__step--drop">' +
-          '<span class="yx-calendar-sync__node" aria-hidden="true">' +
-            '<svg class="yx-calendar-sync__icon" viewBox="0 0 24 24" focusable="false"><path d="M12 3v11"/><path d="M8 10.5l4 4 4-4"/><path d="M4 17.5v2A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5v-2"/></svg>' +
-          '</span>' +
-          '<span class="yx-calendar-sync__body">' +
-            '<span class="yx-calendar-sync__label"><span class="yx-calendar-sync__num">03</span>NEW DROP</span>' +
-            '<span class="yx-calendar-sync__drops">' +
-              '<span class="yx-calendar-sync__drop yx-calendar-sync__drop--sory">SORY</span>' +
-              '<span class="yx-calendar-sync__drop yx-calendar-sync__drop--meltdown">MELTDOWN</span>' +
-            '</span>' +
-            '<span class="yx-calendar-sync__meta">APPEARS AUTOMATICALLY</span>' +
-          '</span>' +
-        '</div>' +
+        '<span class="yx-calendar-sync__label"><span class="yx-calendar-sync__pulse" aria-hidden="true"></span>LIVE SYNC</span>' +
+        '<span class="yx-calendar-sync__drops">' +
+          '<span class="yx-calendar-sync__drop yx-calendar-sync__drop--sory">SORY</span>' +
+          '<span class="yx-calendar-sync__drop yx-calendar-sync__drop--meltdown">MELTDOWN</span>' +
+        '</span>' +
       '</div>';
   }
 

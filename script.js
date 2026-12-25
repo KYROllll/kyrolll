@@ -241,14 +241,13 @@ function beatCalendarHTML(beat) {
     return `<button type="button" class="drop-calendar" data-beat-calendar="${attr(beat.id)}">ADD TO CALENDAR</button>`;
   }
   const sync = typeof helpers.calendarSyncMarkup === "function" ? helpers.calendarSyncMarkup(sub.feed) : "";
-  const tip = sub.tip || helpers.calendarRefreshTip || "";
   return `<button type="button" class="drop-calendar" data-beat-calendar="${attr(beat.id)}" aria-expanded="false" aria-controls="beat-calendar-sub">ADD TO CALENDAR</button>
         <div class="yx-calendar-sub" id="beat-calendar-sub" data-beat-calendar-sub="${attr(beat.id)}" hidden>
           <a class="yx-calendar-sub__link" href="${attr(sub.webcal)}" data-beat-calendar-apple>APPLE / IOS / MACOS</a>
           <a class="yx-calendar-sub__link" href="${attr(sub.google)}" target="_blank" rel="noopener noreferrer" data-beat-calendar-google>GOOGLE CALENDAR</a>
+          <button class="yx-calendar-sub__link yx-calendar-sub__copy" type="button" data-calendar-copy="${attr(sub.feed)}">COPY URL</button>
           ${sync}
           <p class="yx-calendar-sub__note">${attr(sub.note)}</p>
-          <p class="yx-calendar-sub__tip">${attr(tip)}</p>
         </div>`;
 }
 

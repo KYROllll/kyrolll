@@ -238,6 +238,145 @@ test('the home is a solid black compact grid with the category menu', async () =
   await context.close();
 });
 
+test('the header CALENDAR button opens the calendar modal only when pressed', async () => {
+  const { context, page, errors } = await openHome({
+    viewport: { width: 1440, height: 900 },
+    permissions: ['clipboard-read', 'clipboard-write'],
+  });
+  assert.equal(await page.locator('.site-nav__calendar').count(), 1, 'the header carries one always-available calendar action');
+  assert.equal(await page.locator('.app-gate').count(), 0, 'the calendar modal never opens on page load');
+
+  // Every category-row item highlights in crisp white on hover, never a dark wash.
+  for (const selector of ['.site-nav__link.is-active', '.site-nav__link:not(.is-active)', '.site-nav__calendar']) {
+    const item = page.locator(selector).first();
+    await item.hover();
+    await page.waitForTimeout(260);
+    const hover = await item.evaluate((node) => {
+      const style = getComputedStyle(node);
+      return { color: style.color, background: style.backgroundColor, hovered: node.matches(':hover') };
+    });
+    assert.equal(hover.hovered, true, `${selector} is hovered`);
+    assert.equal(hover.color, 'rgb(255, 255, 255)', `${selector} turns crisp white on hover`);
+    assert.equal(hover.background, 'rgba(0, 0, 0, 0)', `${selector} paints no dark hover background`);
+  }
+  // Pressing an item keeps the white highlight too.
+  const toolsLink = page.locator('.site-nav__link:not(.is-active)');
+  const toolsBox = await toolsLink.boundingBox();
+  await page.mouse.move(toolsBox.x + toolsBox.width / 2, toolsBox.y + toolsBox.height / 2);
+  await page.mouse.down();
+  const pressed = await toolsLink.evaluate((node) => getComputedStyle(node).color);
+  await page.mouse.move(4, 4);
+  await page.mouse.up();
+  assert.equal(pressed, 'rgb(255, 255, 255)', 'the pressed category item stays crisp white');
+
+  await page.locator('.site-nav__calendar').click();
+  await page.waitForSelector('.app-gate__sheet.calendar-gate');
+  const modal = await page.evaluate(() => {
+    const sync = document.querySelector('.app-gate__sheet .yx-calendar-sync');
+    return {
+      title: document.querySelector('#calendar-gate-title')?.textContent,
+      expanded: document.querySelector('.site-nav__calendar')?.getAttribute('aria-expanded'),
+      links: [...document.querySelectorAll('.app-gate__sheet [data-calendar-link]')].map((el) => ({
+        kind: el.getAttribute('data-calendar-link'),
+        label: el.textContent.trim(),
+        href: el.getAttribute('href'),
+        target: el.getAttribute('target'),
+      })),
+      copy: document.querySelector('.app-gate__sheet [data-calendar-copy]')?.textContent.trim(),
+      copyValue: document.querySelector('.app-gate__sheet [data-calendar-copy]')?.getAttribute('data-calendar-copy'),
+      steps: document.querySelectorAll('.app-gate__sheet .yx-calendar-sync__step').length,
+      syncText: sync?.innerText.replace(/\s+/g, ' ').trim() || '',
+      syncLabel: sync?.getAttribute('aria-label') || '',
+      note: document.querySelector('.app-gate__sheet .notify-gate__calendar-note')?.textContent.trim(),
+      noteCount: document.querySelectorAll('.app-gate__sheet .notify-gate__calendar-note').length,
+      tip: Boolean(document.querySelector('.app-gate__sheet .notify-gate__calendar-tip')),
+      badge: Boolean(document.querySelector('.app-gate__sheet [data-calendar-badge]')),
+      copyBlock: Boolean(document.querySelector('.app-gate__sheet .gate-panel__copy')),
+      form: Boolean(document.querySelector('.app-gate__sheet input, .app-gate__sheet textarea')),
+    };
+  });
+  assert.equal(modal.title, 'CALENDAR SUBSCRIPTION', 'the button opens the calendar subscription modal');
+  assert.equal(modal.expanded, 'true', 'the header trigger reports the open state');
+  assert.equal(modal.form, false, 'the calendar modal asks for no email');
+  assert.equal(modal.links.length, 2, 'Apple and Google subscription controls are present');
+  const apple = modal.links.find((link) => link.kind === 'apple');
+  const google = modal.links.find((link) => link.kind === 'google');
+  assert.match(apple.label, /APPLE \/ IOS \/ MACOS/i);
+  assert.equal(apple.href, 'webcal://cal.kyrolll.store/calendar.ics?channel=all');
+  assert.match(google.label, /GOOGLE CALENDAR/i);
+  assert.match(google.href, /^https:\/\/calendar\.google\.com\/calendar\/r\?cid=/);
+  assert.equal(decodeURIComponent(google.href.split('cid=')[1]), apple.href, 'Google subscribes to the same feed');
+  assert.equal(google.target, '_blank');
+  assert.equal(modal.copy, 'COPY URL', 'the modal offers a one-tap copy control');
+  assert.equal(modal.copyValue, 'https://cal.kyrolll.store/calendar.ics?channel=all');
+  assert.equal(modal.steps, 0, 'the long tutorial steps are gone');
+  assert.equal(modal.tip, false, 'the extra tutorial tip is gone');
+  assert.equal(modal.badge, false, 'the modal has no extra badge copy');
+  assert.equal(modal.copyBlock, false, 'the modal has no long descriptive paragraph');
+  assert.equal(modal.noteCount, 1, 'the modal carries one note');
+  assert.equal(modal.note, 'EXTERNAL CALENDARS REFRESH PERIODICALLY — SET AUTO-REFRESH TO EVERY 5 MINUTES (OR EVERY HOUR).',
+    'the auto-refresh note is one concise line');
+  assert.match(modal.syncText, /LIVE SYNC/);
+  assert.match(modal.syncText, /SORY/);
+  assert.match(modal.syncText, /MELTDOWN/);
+  assert.match(modal.syncLabel, /LIVE SYNC.*SORY.*MELTDOWN/i);
+
+  await page.locator('.app-gate__sheet [data-calendar-copy]').click();
+  await page.waitForFunction(() => document.querySelector('.app-gate__sheet [data-calendar-copy]')?.dataset.calendarState === 'copied');
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), modal.copyValue,
+    'COPY URL writes the exact feed address');
+  assert.equal(await page.locator('.app-gate__sheet [data-calendar-copy]').textContent(), 'URL COPIED');
+
+  await page.locator('[data-calendar-cancel]').click();
+  await page.waitForFunction(() => !document.querySelector('.app-gate'));
+  assert.equal(await page.locator('.site-nav__calendar').getAttribute('aria-expanded'), 'false');
+
+  // Entering TOOLS never opens the modal by itself; only a fresh press does.
+  await page.locator('.site-nav__link', { hasText: 'TOOLS' }).click();
+  await page.waitForSelector('#yx-tools:not([hidden])');
+  await page.waitForTimeout(160);
+  assert.equal(await page.locator('.app-gate').count(), 0, 'TOOLS entry does not auto-open the calendar modal');
+  await page.locator('.site-nav__calendar').click();
+  await page.waitForSelector('.app-gate__sheet.calendar-gate');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('.app-gate'));
+
+  for (const failure of errors) assert.fail(`page error: ${failure}`);
+  await context.close();
+
+  // Reduced motion holds the compact sync pulse still with both drops visible.
+  const reduced = await openHome({ viewport: { width: 900, height: 800 }, reducedMotion: 'reduce' });
+  await reduced.page.locator('.site-nav__calendar').click();
+  await reduced.page.waitForSelector('.app-gate__sheet.calendar-gate');
+  const still = await reduced.page.evaluate(() => {
+    const drop = document.querySelector('.yx-calendar-sync__drop');
+    const pulse = document.querySelector('.yx-calendar-sync__pulse');
+    const rail = document.querySelector('.yx-calendar-sync__rail-dot');
+    return {
+      dropAnimation: getComputedStyle(drop).animationName,
+      dropOpacity: getComputedStyle(drop).opacity,
+      pulseAnimation: getComputedStyle(pulse).animationName,
+      pulseOpacity: getComputedStyle(pulse).opacity,
+      railDisplay: getComputedStyle(rail).display,
+    };
+  });
+  assert.equal(still.dropAnimation, 'none', 'reduced motion stops the drop animation');
+  assert.equal(still.dropOpacity, '1', 'reduced motion leaves the new drops visible');
+  assert.equal(still.pulseAnimation, 'none', 'reduced motion stops the live pulse');
+  assert.equal(still.pulseOpacity, '1', 'reduced motion leaves the pulse dot visible');
+  assert.equal(still.railDisplay, 'none', 'reduced motion removes the travelling rail');
+  for (const failure of reduced.errors) assert.fail(`reduced page error: ${failure}`);
+  await reduced.context.close();
+
+  // The header action ships on the utility pages too.
+  const download = await fs.readFile(new URL('./download.html', import.meta.url), 'utf8');
+  const support = await fs.readFile(new URL('./support.html', import.meta.url), 'utf8');
+  for (const html of [download, support]) {
+    assert.match(html, /data-calendar-open/, 'the calendar action stays available on every page');
+    assert.match(html, /calendar-modal\.js\?v=\d+/, 'every page loads the calendar modal script');
+  }
+});
+
 test('the TOOLS category shows the plug-in and MANAGER with live downloads and the unblock command', async () => {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },

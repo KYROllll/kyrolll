@@ -276,14 +276,13 @@
       return `<button class="yx-calendar-btn" type="button" data-yx-calendar="${esc(beat.id)}">ADD TO CALENDAR</button>`;
     }
     const sync = typeof HELPERS.calendarSyncMarkup === "function" ? HELPERS.calendarSyncMarkup(sub.feed) : "";
-    const tip = sub.tip || HELPERS.calendarRefreshTip || "";
     return `<button class="yx-calendar-btn" type="button" data-yx-calendar="${esc(beat.id)}" aria-expanded="false" aria-controls="yx-calendar-sub">ADD TO CALENDAR</button>
         <div class="yx-calendar-sub" id="yx-calendar-sub" data-yx-calendar-sub hidden>
           <a class="yx-calendar-sub__link" href="${esc(sub.webcal)}" data-yx-calendar-apple>APPLE / IOS / MACOS</a>
           <a class="yx-calendar-sub__link" href="${esc(sub.google)}" target="_blank" rel="noopener noreferrer" data-yx-calendar-google>GOOGLE CALENDAR</a>
+          <button class="yx-calendar-sub__link yx-calendar-sub__copy" type="button" data-calendar-copy="${esc(sub.feed)}">COPY URL</button>
           ${sync}
           <p class="yx-calendar-sub__note">${esc(sub.note)}</p>
-          <p class="yx-calendar-sub__tip">${esc(tip)}</p>
         </div>`;
   }
 
