@@ -377,11 +377,10 @@
     window.setTimeout(() => frame.remove(), 120000);
   }
 
-  /* One hand-over for every file on TOOLS: the MANAGER build rows and the
-     MELTDOWN builds pass through here. A named file saves through a hidden
-     download anchor so the browser keeps the studio name; a remote release
-     asset streams through the detached frame. Both mark the triggering control
-     with the turning flower. */
+  /* One hand-over for every MANAGER build on TOOLS. A named file saves through
+     a hidden download anchor so the browser keeps the studio name; a remote
+     release asset streams through the detached frame. Both mark the triggering
+     control with the turning flower. */
   function handOverFile(url, row, filename) {
     if (row && row.isConnected) markDownloading(row);
     if (!filename) {
@@ -645,16 +644,16 @@
     window.setTimeout(() => { try { if (cancel) cancel.focus({ preventScroll: true }); } catch (error) {} }, 40);
   }
 
-  /* One gate serves every build surface: the MANAGER desktop app and the
-     MELTDOWN plugin drop. The job carries the product name and the gate copy,
-     so the two can never disagree. */
-  function managerGateMeta(key) {
+  /* Every plugin download CTA in TOOLS routes through this one shared MANAGER
+     build table and gate. The job carries the app identity and gate copy so no
+     plugin surface can drift into a separate installer flow. */
+  function managerGateMeta() {
     const versionNode = section && section.querySelector("[data-studio-version]");
     const release = versionNode ? String(versionNode.textContent || "").trim() : "";
     return {
       product: "kyrolll MANAGER",
       kicker: "kyrolll MANAGER",
-      source: /plugin/i.test(String(key || "")) ? "plugin" : "app",
+      source: "app",
       sectionName: "STUDIO TOOLS",
       surface: "app gate",
       release: release,
@@ -963,14 +962,13 @@
 
   function openAppGate(key, row, url, meta) {
     if (appGate) closeAppGate(false);
-    activeGateMeta = meta || managerGateMeta(key);
-    const isPluginKey = /plugin/i.test(String((activeGateMeta && activeGateMeta.source) || key || "")) || /meltdown/i.test(String(key || ""));
+    activeGateMeta = meta || managerGateMeta();
     trackEvent("modal_open", {
       surface: "app gate",
       category: "app_and_drops",
-      itemSlug: isPluginKey ? pluginDropIdentity().slug : "kyrolll-manager",
-      itemName: isPluginKey ? pluginDropIdentity().name : "kyrolll MANAGER",
-      metadata: { build: String(key || ""), product: isPluginKey ? "meltdown" : "manager" }
+      itemSlug: "kyrolll-manager",
+      itemName: "kyrolll MANAGER",
+      metadata: { build: String(key || ""), product: "manager" }
     });
     appGateFocus = row || document.activeElement;
     appGate = document.createElement("div");
@@ -1017,13 +1015,14 @@
      closes from its own button, from the CTA again, or with Escape. */
   const buildsCard = document.getElementById("studio-builds");
   const buildsHang = buildsCard && buildsCard.querySelector(".studio-builds__hang");
-  const buildsToggle = section.querySelector("[data-studio-builds-toggle]");
+  const buildsToggles = qa("[data-studio-builds-toggle]");
   const buildsClose = section.querySelector("[data-studio-builds-close]");
   const BUILD_HIDE_BUFFER_MS = 140;
   const BUILD_FALLBACK_RETRACT_MS = 560;
   let buildsOpen = false;
   let buildsHideTimer = 0;
   let buildsHideListener = null;
+  let buildsTrigger = null;
 
   /* Drop the pending hide work in one place: a reopen (or a route change) must
      never leave a stale timer/listener that hides a plaque which is already
@@ -1071,12 +1070,15 @@
     buildsHideTimer = window.setTimeout(hideBuildsPlaque, retractDurationMs() + BUILD_HIDE_BUFFER_MS);
   }
 
-  function setBuilds(open, returnFocus) {
+  function setBuilds(open, returnFocus, trigger) {
     if (!buildsCard) return;
     const next = Boolean(open);
     const wasOpen = buildsOpen;
     buildsOpen = next;
-    if (buildsToggle) buildsToggle.setAttribute("aria-expanded", next ? "true" : "false");
+    if (trigger) buildsTrigger = trigger;
+    qa('.studio-cta[aria-controls="studio-builds"]').forEach((toggle) => {
+      toggle.setAttribute("aria-expanded", next ? "true" : "false");
+    });
     cancelBuildsHide();
     if (!reducedMotion.matches) resetTilt(buildsHang || buildsCard);
     if (!next) {
@@ -1090,7 +1092,10 @@
           armBuildsHide();
         }
       }
-      if (returnFocus && buildsToggle) buildsToggle.focus({ preventScroll: true });
+      if (returnFocus) {
+        const target = buildsTrigger || buildsToggles[0];
+        if (target) target.focus({ preventScroll: true });
+      }
       return;
     }
     buildsCard.hidden = false;
@@ -1102,9 +1107,13 @@
     if (buildsClose) buildsClose.focus({ preventScroll: true });
   }
 
-  if (buildsToggle) {
-    buildsToggle.addEventListener("click", () => setBuilds(!buildsOpen, true));
-  }
+  /* One delegated click opens the shared MANAGER table from every plugin
+     download CTA, including future static product cards in TOOLS. */
+  section.addEventListener("click", (event) => {
+    const toggle = event.target && event.target.closest ? event.target.closest("[data-studio-builds-toggle]") : null;
+    if (!toggle) return;
+    setBuilds(!buildsOpen, true, toggle);
+  });
   if (buildsClose) {
     buildsClose.addEventListener("click", () => setBuilds(false, true));
   }
@@ -1263,9 +1272,9 @@
   /* ------------------------------------------------ MELTDOWN plugin drop
      The plugin drop is a separate release, not a beat. Until its countdown
      reaches 2026-12-25T00:00:00 the card is locked: no artwork src, no
-     download rows, no CTA. The exact instant the clock lands the real artwork
-     is loaded, the rows are built and the same email + code gate used by
-     kyrolll MANAGER opens each build. */
+     download action. The exact instant the clock lands the real artwork is
+     loaded and the CTA joins every other plugin download action by opening
+     the one shared kyrolll MANAGER build table and app gate. */
   const drop = window.KYROlll_PLUGIN_DROP || null;
   if (drop && section) {
     const dropCard = section.querySelector("[data-meltdown-card]");
@@ -1275,21 +1284,10 @@
     const dropStatus = section.querySelector("[data-meltdown-status]");
     const dropToggle = section.querySelector("[data-meltdown-builds-toggle]");
     const dropCtaLabel = section.querySelector("[data-meltdown-cta-label]");
-    const dropRows = section.querySelector("[data-meltdown-rows]");
-    const dropBuildsCard = document.getElementById("meltdown-builds");
-    const dropBuildsHang = dropBuildsCard && dropBuildsCard.querySelector(".studio-builds__hang");
-    const dropBuildsClose = section.querySelector("[data-meltdown-builds-close]");
     const dropHelpers = window.KYROlll_HELPERS || {};
     let dropUnlocked = false;
     let dropTimer = 0;
     let dropTimeout = 0;
-    let dropBuildsOpen = false;
-    let dropHideTimer = 0;
-    let dropHideListener = null;
-
-    const dropEsc = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (c) => ({
-      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-    }[c]));
 
     function formatDropCountdown(ms) {
       const total = Math.max(0, Math.floor(Number(ms) / 1000));
@@ -1315,130 +1313,6 @@
       if (dropHelpers.msUntilRelease) return dropHelpers.msUntilRelease(drop);
       const at = dropReleaseAt();
       return at == null ? 0 : Math.max(0, at - Date.now());
-    }
-
-    function dropDownloadHref(item) {
-      const base = String(item.url || "");
-      const join = base.includes("?") ? "&" : "?";
-      return base + join + "dl=1&name=" + encodeURIComponent(item.file || "");
-    }
-
-    function meltdownGateMeta(item) {
-      return {
-        product: drop.name,
-        kicker: drop.name,
-        source: "plugin",
-        sectionName: "STUDIO TOOLS",
-        surface: "app gate",
-        release: drop.version,
-        frameTitle: "MELTDOWN DOWNLOAD",
-        emailHeading: "UNLOCK YOUR PLUGIN DOWNLOAD",
-        emailCopy: "ENTER YOUR EMAIL TO GET THE PLUG-IN BUILD. WE SEND A CODE WHEN VERIFICATION IS ON.",
-        itemTitle: [drop.name, item.osLabel, item.format].filter(Boolean).join(" — ")
-      };
-    }
-
-    function meltdownRowHTML(item) {
-      return '<button class="studio-dl" type="button" data-meltdown-download="' + dropEsc(item.key) + '" data-meltdown-file="' + dropEsc(item.file) + '">' +
-        '<span class="studio-dl__icon" aria-hidden="true">' +
-          '<svg viewBox="0 0 16 19" focusable="false"><path d="M13.1 10.1c0-2.2 1.8-3.3 1.9-3.4-1-1.5-2.6-1.7-3.2-1.7-1.4-.1-2.7.8-3.4.8-.7 0-1.8-.8-3-.8-1.5 0-2.9 1-3.7 2.6-1.6 2.7-.4 6.8 1.1 9 .8 1.1 1.7 2.3 2.9 2.3 1.1 0 1.6-.7 3-.7s1.8.7 3 .7c1.2 0 2-1.1 2.8-2.2.9-1.3 1.3-2.6 1.3-2.7-.1 0-2.7-1-2.7-3.9zM10.9 3.6c.6-.8 1.1-1.9 1-3-.9 0-2 .6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2-.5 2.7-1.3z"/></svg>' +
-          '<span class="studio-dl__load" aria-hidden="true"><img src="assets/kyrolll-logo-original.png" alt="" width="18" height="18" loading="lazy" decoding="async"></span>' +
-        '</span>' +
-        '<span class="studio-dl__copy">' +
-          '<span class="studio-dl__os">' + dropEsc(item.osLabel || "MACOS") + '</span>' +
-          '<span class="studio-dl__arch">' + dropEsc(item.archLabel || item.format || "") + '</span>' +
-        '</span>' +
-        '<span class="studio-dl__file">' + dropEsc(item.format || "ZIP") + ' <span class="studio-dl__size">' + dropEsc(item.fileLabel || "") + '</span></span>' +
-      '</button>';
-    }
-
-    function renderDropRows() {
-      if (!dropRows || dropRows.dataset.rendered === "true") return;
-      const items = Array.isArray(drop.downloads) ? drop.downloads : [];
-      dropRows.innerHTML = items.map(meltdownRowHTML).join("");
-      dropRows.dataset.rendered = "true";
-      dropRows.querySelectorAll("[data-meltdown-download]").forEach((row) => {
-        row.addEventListener("click", () => {
-          if (!dropUnlocked || row.classList.contains("is-downloading")) return;
-          const item = items.find((entry) => entry.key === row.getAttribute("data-meltdown-download"));
-          if (!item) return;
-          trackEvent("plugin_action", {
-            surface: "meltdown builds",
-            category: "app_and_drops",
-            itemSlug: pluginDropIdentity().slug,
-            itemName: pluginDropIdentity().name,
-            metadata: { dropId: pluginDropIdentity().id, build: String(item.key || ""), format: String(item.format || "") }
-          });
-          openAppGate(item.key, row, dropDownloadHref(item), meltdownGateMeta(item));
-        });
-      });
-    }
-
-    function cancelDropHide() {
-      if (dropHideTimer) {
-        window.clearTimeout(dropHideTimer);
-        dropHideTimer = 0;
-      }
-      if (dropHideListener && dropBuildsCard) {
-        dropBuildsCard.removeEventListener("animationend", dropHideListener);
-        dropHideListener = null;
-      }
-    }
-
-    function hideDropPlaque() {
-      if (!dropBuildsCard) return;
-      cancelDropHide();
-      dropBuildsCard.hidden = true;
-      dropBuildsCard.classList.remove("is-closing");
-    }
-
-    function dropRetractMs() {
-      if (!dropBuildsCard) return BUILD_FALLBACK_RETRACT_MS;
-      const styles = window.getComputedStyle(dropBuildsCard);
-      const raw = (styles.animationDuration || "").split(",")[0].trim();
-      const value = parseFloat(raw);
-      if (!Number.isFinite(value) || value <= 0) return BUILD_FALLBACK_RETRACT_MS;
-      return /ms$/.test(raw) ? value : value * 1000;
-    }
-
-    function armDropHide() {
-      if (!dropBuildsCard) return;
-      const onEnd = (event) => {
-        if (event.target !== dropBuildsCard || event.animationName !== "studioRigRetract") return;
-        hideDropPlaque();
-      };
-      dropHideListener = onEnd;
-      dropBuildsCard.addEventListener("animationend", onEnd);
-      dropHideTimer = window.setTimeout(hideDropPlaque, dropRetractMs() + BUILD_HIDE_BUFFER_MS);
-    }
-
-    function setDropBuilds(open, returnFocus) {
-      if (!dropBuildsCard) return;
-      const next = Boolean(open) && dropUnlocked;
-      const wasOpen = dropBuildsOpen;
-      dropBuildsOpen = next;
-      if (dropToggle) dropToggle.setAttribute("aria-expanded", next ? "true" : "false");
-      cancelDropHide();
-      if (!reducedMotion.matches) resetTilt(dropBuildsHang || dropBuildsCard);
-      if (!next) {
-        if (wasOpen || !dropBuildsCard.hidden) {
-          dropBuildsCard.classList.remove("is-open");
-          if (reducedMotion.matches) {
-            dropBuildsCard.hidden = true;
-            dropBuildsCard.classList.remove("is-closing");
-          } else {
-            dropBuildsCard.classList.add("is-closing");
-            armDropHide();
-          }
-        }
-        if (returnFocus && dropToggle) dropToggle.focus({ preventScroll: true });
-        return;
-      }
-      dropBuildsCard.hidden = false;
-      dropBuildsCard.classList.remove("is-closing", "is-open");
-      void dropBuildsCard.offsetWidth;
-      dropBuildsCard.classList.add("is-open");
-      if (dropBuildsClose) dropBuildsClose.focus({ preventScroll: true });
     }
 
     function revealDropArtwork() {
@@ -1474,12 +1348,13 @@
       if (dropToggle) {
         dropToggle.disabled = false;
         dropToggle.removeAttribute("aria-disabled");
+        dropToggle.removeAttribute("data-meltdown-notify");
+        dropToggle.setAttribute("aria-controls", "studio-builds");
       }
       if (dropCtaLabel) {
-        dropCtaLabel.innerHTML = '<span>GET</span>' + BRAND_LOGO_HTML + '<span>MELTDOWN</span>';
+        dropCtaLabel.innerHTML = '<span>GET IT IN</span>' + BRAND_LOGO_HTML + '<span>MANAGER</span>';
       }
-      renderDropRows();
-      if (!section.hidden) setDropBuilds(true, false);
+      if (!section.hidden) setBuilds(true, false, dropToggle);
     }
 
     function tickDrop() {
@@ -1521,10 +1396,17 @@
           openNotifyGate(dropNotifyMeta());
           return;
         }
-        setDropBuilds(!dropBuildsOpen, true);
+        const info = pluginDropIdentity();
+        trackEvent("plugin_action", {
+          surface: "tools",
+          category: "app_and_drops",
+          itemSlug: info.slug,
+          itemName: info.name + " (" + info.id + ")",
+          metadata: { dropId: info.id, control: "manager-builds" }
+        });
+        setBuilds(!buildsOpen, true, dropToggle);
       });
     }
-    if (dropBuildsClose) dropBuildsClose.addEventListener("click", () => setDropBuilds(false, true));
     document.addEventListener("click", (event) => {
       const trigger = event.target && event.target.closest ? event.target.closest("[data-meltdown-calendar]") : null;
       if (!trigger) return;
@@ -1533,25 +1415,11 @@
       trigger.dataset.calendarState = "added";
       window.setTimeout(() => { delete trigger.dataset.calendarState; }, 2400);
     });
-    document.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape" || !dropBuildsOpen) return;
-      setDropBuilds(false, true);
-    });
 
     if (typeof MutationObserver !== "undefined") {
       new MutationObserver(() => {
         if (!section.hidden) {
-          if (dropUnlocked && !dropBuildsOpen) setDropBuilds(true, false);
-          return;
-        }
-        if (dropBuildsOpen) {
-          dropBuildsOpen = false;
-          cancelDropHide();
-          if (dropBuildsCard) {
-            dropBuildsCard.hidden = true;
-            dropBuildsCard.classList.remove("is-open", "is-closing");
-          }
-          if (dropToggle) dropToggle.setAttribute("aria-expanded", "false");
+          if (dropUnlocked && !buildsOpen) setBuilds(true, false, dropToggle);
         }
       }).observe(section, { attributes: true, attributeFilter: ["hidden"] });
     }

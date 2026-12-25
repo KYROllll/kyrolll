@@ -163,11 +163,11 @@ test('the home is a solid black compact grid with the category menu', async () =
     };
   });
   assert.equal(home.cards, 12, 'all twelve beat releases are in the grid');
-  assert.equal(home.count, '11', 'the release count is derived from the beat catalog');
+  assert.equal(home.count, '12', 'the release count is derived from the beat catalog');
   assert.equal(home.columns, 4, 'the desktop grid is four compact columns');
   assert.equal(home.canvas, 0, 'the falling-petal canvas is gone');
   assert.equal(home.bg, 'rgb(0, 0, 0)', 'the page sits on solid pitch black');
-  assert.match(home.first, /^11 \| NO CAP \| 100 BPM \/ FM/, 'MELTDOWN is not a beat card; NO CAP leads the beat grid');
+  assert.match(home.first, /^12 \| SORY \| 120 BPM \/ C \| COCHISE TYPE BEAT \| DROPPING SOON/, 'MELTDOWN is not a beat card; SORY leads the beat grid');
   assert.equal(home.main, 'none', 'the old catalog document is not below the archive');
   assert.equal(home.room, 0, 'the vinyl room is gone from the home route');
   assert.equal(home.overflow, 0, 'the home never scrolls sideways');
@@ -587,7 +587,8 @@ test('the TOOLS category shows the plug-in and MANAGER with live downloads and t
 
   // A valid address alone arms the send control: there is no consent checkbox.
   await page.locator('#app-gate-email').fill('fan@example.com');
-  await page.waitForTimeout(60);
+  await page.waitForFunction(() =>
+    getComputedStyle(document.querySelector('[data-app-send]')).backgroundColor === 'rgb(255, 255, 255)');
   const liveSend = await page.evaluate(() => {
     const btn = document.querySelector('[data-app-send]');
     return {
@@ -1076,7 +1077,7 @@ test('kyrolll MELTDOWN lives in TOOLS, locked until the countdown lands', async 
     const art = section.querySelector('[data-meltdown-art]');
     const lock = section.querySelector('[data-meltdown-lock]');
     const toggle = section.querySelector('[data-meltdown-builds-toggle]');
-    const plaque = document.querySelector('#meltdown-builds');
+    const plaque = document.querySelector('#studio-builds');
     return {
       url: location.search,
       active: document.querySelector('.site-nav__link.is-active').textContent.trim(),
@@ -1097,6 +1098,7 @@ test('kyrolll MELTDOWN lives in TOOLS, locked until the countdown lands', async 
       toggleDisabled: toggle.disabled,
       ctaLabel: (section.querySelector('[data-meltdown-cta-label]') || {}).textContent || '',
       rows: section.querySelectorAll('[data-meltdown-download]').length,
+      pluginPlaque: Boolean(document.querySelector('#meltdown-builds')),
       links: card.querySelectorAll('a[href]').length,
       audio: card.querySelectorAll('audio, .beat-preview, .yx-player').length,
       plaqueHidden: plaque.hidden,
@@ -1120,7 +1122,8 @@ test('kyrolll MELTDOWN lives in TOOLS, locked until the countdown lands', async 
   assert.equal(locked.artHidden, true, 'the artwork image stays hidden before unlock');
   assert.equal(locked.lockHidden, false, 'the LOCKED overlay is visible');
   assert.equal(locked.toggleDisabled, false, 'the registration CTA is live before unlock');
-  assert.equal(locked.rows, 0, 'no download rows exist before unlock');
+  assert.equal(locked.rows, 0, 'no separate plugin download rows exist before unlock');
+  assert.equal(locked.pluginPlaque, false, 'there is no standalone plugin-file build plaque');
   assert.equal(locked.links, 0, 'the locked card exposes no link');
   assert.equal(locked.audio, 0, 'the plugin drop has no beat player');
   assert.equal(locked.plaqueHidden, true, 'the build plaque stays closed while locked');
@@ -1186,7 +1189,7 @@ test('kyrolll MELTDOWN lives in TOOLS, locked until the countdown lands', async 
     const section = document.querySelector('#yx-tools');
     const art = section.querySelector('[data-meltdown-art]');
     const toggle = section.querySelector('[data-meltdown-builds-toggle]');
-    const plaque = document.querySelector('#meltdown-builds');
+    const plaque = document.querySelector('#studio-builds');
     return {
       lockedClass: section.querySelector('[data-meltdown-card]').classList.contains('is-locked'),
       artSrc: art.getAttribute('src'),
@@ -1197,13 +1200,16 @@ test('kyrolll MELTDOWN lives in TOOLS, locked until the countdown lands', async 
       toggleDisabled: toggle.disabled,
       cta: toggle.textContent.replace(/\s+/g, ' ').trim(),
       ctaLogo: toggle.querySelector('.brand-logo__flower')?.getAttribute('src'),
-      rows: [...section.querySelectorAll('[data-meltdown-download]')].map((row) => ({
-        key: row.getAttribute('data-meltdown-download'),
+      rows: [...document.querySelectorAll('#studio-builds [data-studio-build]')].map((row) => ({
+        key: row.getAttribute('data-studio-build'),
         tag: row.tagName,
         href: row.getAttribute('href'),
-        file: row.getAttribute('data-meltdown-file'),
+        file: row.getAttribute('data-studio-file'),
       })),
+      pluginPlaque: Boolean(document.querySelector('#meltdown-builds')),
+      pluginRows: document.querySelectorAll('[data-meltdown-download]').length,
       plaqueHidden: plaque.hidden,
+      plaqueTitle: document.querySelector('#studio-builds-title')?.textContent.trim(),
     };
   });
   assert.equal(unlocked.lockedClass, false, 'the countdown unlocks the card automatically');
@@ -1213,28 +1219,46 @@ test('kyrolll MELTDOWN lives in TOOLS, locked until the countdown lands', async 
   assert.match(unlocked.artAlt, /^kyrolll MELTDOWN/);
   assert.equal(unlocked.lockHidden, true, 'the LOCKED overlay departs');
   assert.equal(unlocked.toggleDisabled, false, 'the download CTA becomes live');
-  assert.match(unlocked.cta, /GET\s*MELTDOWN/i, 'the CTA names the release');
+  assert.match(unlocked.cta, /GET IT IN\s*MANAGER/i, 'the unlocked CTA routes to kyrolll MANAGER');
   assert.match(unlocked.ctaLogo, /assets\/kyrolll-logo\.png/, 'the CTA wears the real brand logo component');
-  assert.deepEqual(unlocked.rows.map((row) => row.key), ['meltdown-mac-au', 'meltdown-mac-vst3'], 'the two real macOS builds are wired');
-  assert.deepEqual(unlocked.rows.map((row) => row.tag), ['BUTTON', 'BUTTON'], 'release rows are buttons, not outbound links');
+  assert.equal(unlocked.pluginPlaque, false, 'the separate MT-201 AU/VST3 plaque is gone');
+  assert.equal(unlocked.pluginRows, 0, 'no standalone plugin-file rows survive');
+  assert.equal(unlocked.plaqueTitle, 'MANAGER', 'the shared plaque is the kyrolll MANAGER build table');
+  assert.deepEqual(unlocked.rows.map((row) => row.key), ['macArm64', 'macIntel', 'win'],
+    'the shared MANAGER builds replace the plugin-file rows');
+  assert.deepEqual(unlocked.rows.map((row) => row.tag), ['BUTTON', 'BUTTON', 'BUTTON'],
+    'shared build rows are buttons, not outbound links');
   assert.ok(unlocked.rows.every((row) => !row.href), 'no row emits an href');
-  assert.match(unlocked.rows[0].file, /kyrolll-MELTDOWN-1\.0\.0-macOS-AU\.zip$/);
-  assert.match(unlocked.rows[1].file, /kyrolll-MELTDOWN-1\.0\.0-macOS-VST3\.zip$/);
-  assert.equal(unlocked.plaqueHidden, false, 'the release plaque opens when the drop unlocks');
+  assert.match(unlocked.rows[0].file, /KYROlll-MANAGER-1\.0\.18-arm64\.dmg$/);
+  assert.match(unlocked.rows[1].file, /KYROlll-MANAGER-1\.0\.18-x64\.dmg$/);
+  assert.match(unlocked.rows[2].file, /KYROlll-MANAGER-Setup-1\.0\.18\.exe$/);
+  assert.equal(unlocked.plaqueHidden, false, 'the shared MANAGER plaque opens when the drop unlocks');
 
-  // A release row opens the same app gate as MANAGER, with the plugin context.
-  await page.locator('[data-meltdown-download="meltdown-mac-au"]').click();
+  // The unlocked CTA toggles the same shared MANAGER plaque as SOUL.
+  await page.locator('[data-meltdown-builds-toggle]').click();
+  await page.waitForTimeout(750);
+  assert.equal(await page.evaluate(() => document.querySelector('#studio-builds').hidden), true,
+    'the MELTDOWN CTA closes the shared MANAGER plaque');
+  await page.locator('[data-meltdown-builds-toggle]').click();
+  await page.waitForTimeout(1800);
+  assert.equal(await page.evaluate(() => document.querySelector('#studio-builds').hidden), false,
+    'the MELTDOWN CTA reopens the shared MANAGER plaque');
+
+  // A shared MANAGER row opens the exact same app gate as the SOUL CTA.
+  await page.locator('#studio-builds [data-studio-build="macArm64"]').click();
   await page.waitForSelector('.app-gate');
   const gate = await page.evaluate(() => ({
     kicker: document.querySelector('.app-gate .gate-panel__kicker')?.textContent.trim(),
     kickerLogo: document.querySelector('.app-gate .gate-panel__kicker .brand-logo__flower')?.getAttribute('src'),
     title: document.querySelector('#app-gate-title')?.textContent,
     hasOptin: Boolean(document.querySelector('#app-gate-optin')),
+    pluginRows: document.querySelectorAll('.app-gate [data-meltdown-download]').length,
   }));
-  assert.match(gate.kicker, /MELTDOWN/, 'the gate kicker names the release beside the logo');
+  assert.match(gate.kicker, /MANAGER/, 'the gate kicker names kyrolll MANAGER beside the logo');
   assert.match(gate.kickerLogo, /assets\/kyrolll-logo\.png/, 'the gate wears the real brand logo component');
-  assert.equal(gate.title, 'UNLOCK YOUR PLUGIN DOWNLOAD');
+  assert.equal(gate.title, 'UNLOCK YOUR APP DOWNLOAD');
   assert.equal(gate.hasOptin, false, 'the gate asks for no marketing opt-in');
+  assert.equal(gate.pluginRows, 0, 'the gate carries no standalone plugin-file rows');
 
   for (const failure of errors) assert.fail(`page error: ${failure}`);
   await context.close();
@@ -2733,6 +2757,7 @@ test('a cover turns the brand flower on pure black until its art arrives, then f
   release();
   await page.waitForFunction(() => document.querySelector('#yx-grid [data-yx-beat="white-night"] .yx-card__media')?.classList.contains('is-loaded'));
   await page.waitForFunction(() => !document.querySelector('#yx-grid [data-yx-beat="white-night"] .yx-card__media .flower-spinner'));
+  await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('#yx-grid [data-yx-beat="white-night"] .yx-card__media img')).opacity) === 1);
   const settled = await read();
   assert.equal(settled.loading, false, 'the wait clears when the art arrives');
   assert.equal(settled.spinner, false, 'a settled card carries no idle animation');
@@ -2781,6 +2806,7 @@ test('the focused cover also waits behind the branded flower on a cold deep link
   release();
   await page.waitForFunction(() => document.querySelector('.yx-focus__art')?.classList.contains('is-loaded'));
   await page.waitForFunction(() => !document.querySelector('.yx-focus__art .flower-spinner'));
+  await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.yx-focus__art img')).opacity) === 1);
   const settled = await page.evaluate(() => ({
     loading: document.querySelector('.yx-focus__art').classList.contains('is-loading'),
     spinner: !!document.querySelector('.yx-focus__art .flower-spinner'),

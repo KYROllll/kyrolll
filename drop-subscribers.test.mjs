@@ -685,10 +685,13 @@ test("the storefront records distinct interests for beats, plugin drops and app 
   assert.doesNotMatch(notifyGateSource, /handOverDropCalendar|new Blob|link\.download/, "the MT-201 modal downloads no one-off .ics file");
   assert.match(notifyGateSource, /trackEvent\("modal_open"/, "the MT-201 modal logs an anonymous open event");
   assert.match(studio, /trackEvent\("ics_download"/, "a calendar pick logs an anonymous event");
-  assert.match(studio, /trackEvent\("plugin_action"/, "MELTDOWN build actions are counted");
+  assert.match(studio, /trackEvent\("plugin_action"/, "plugin CTA actions are counted");
   assert.match(studio, /trackEvent\("button_click"/, "studio button clicks are counted");
 
   assert.match(html, /data-meltdown-builds-toggle[^>]*data-meltdown-notify[^>]*>[\s\S]*ADD TO CALENDAR/, "MELTDOWN carries one clean calendar CTA");
+  assert.doesNotMatch(html, /id="meltdown-builds"|data-meltdown-rows|data-meltdown-download/, "no standalone plugin-file build table exists");
+  assert.doesNotMatch(studio, /data-meltdown-download|meltdown-mac-au|meltdownGateMeta|renderDropRows/, "plugins route strictly through the shared MANAGER table");
+  assert.match(studio, /setBuilds\(!buildsOpen, true, dropToggle\)/, "the MELTDOWN download CTA opens the shared MANAGER plaque");
   assert.doesNotMatch(html, /EMAIL ME TOO|notify-gate-email/, "the tools markup asks for no marketing email");
   assert.doesNotMatch(html, /data-meltdown-calendar/, "the calendar action lives inside the pass modal, not inline");
   assert.match(studio, /data-meltdown-calendar="apple"/, "the pass modal carries the Apple webcal subscription");
