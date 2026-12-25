@@ -821,6 +821,81 @@ test('the TOOLS category shows the plug-in and MANAGER with live downloads and t
   await context.close();
 });
 
+test('TOOLS entry starts the MANAGER plaque closed and only a plugin CTA opens it', async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await stubStudioNetwork(page);
+  await page.goto(`${base}/?view=tools&now=1796418060000#studio-builds`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#yx-tools:not([hidden])');
+  await page.waitForTimeout(260);
+
+  const readPlaque = () => page.evaluate(() => {
+    const card = document.querySelector('#studio-builds');
+    return {
+      hidden: card.hidden,
+      classes: [...card.classList],
+      display: getComputedStyle(card).display,
+      expanded: [...document.querySelectorAll('.studio-cta[aria-controls="studio-builds"]')]
+        .map((toggle) => toggle.getAttribute('aria-expanded')),
+    };
+  });
+  const assertClosed = (state, label) => {
+    assert.equal(state.hidden, true, `${label}: the plaque is hidden`);
+    assert.deepEqual(state.classes, ['studio-builds'], `${label}: no open/closing animation class survives`);
+    assert.equal(state.display, 'none', `${label}: CSS paints the plaque hidden`);
+    assert.deepEqual(state.expanded, ['false', 'false'], `${label}: both plugin CTAs report it closed`);
+  };
+
+  assertClosed(await readPlaque(), 'cold TOOLS load with a #studio-builds hash');
+
+  // A hash change or a persisted browser state never opens the plaque.
+  await page.evaluate(() => {
+    localStorage.setItem('studio-builds-open', '1');
+    sessionStorage.setItem('studio-builds-open', '1');
+    history.replaceState({ view: 'tools', builds: 'open' }, '', `${location.pathname}${location.search}#studio-builds`);
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    window.dispatchEvent(new PopStateEvent('popstate', { state: { view: 'tools', builds: 'open' } }));
+  });
+  await page.waitForTimeout(160);
+  assertClosed(await readPlaque(), 'hash/popstate/storage noise');
+
+  // Only the SOUL CTA opens it.
+  await page.locator('[data-studio-builds-toggle]').click();
+  await page.waitForTimeout(100);
+  const opened = await readPlaque();
+  assert.equal(opened.hidden, false, 'the SOUL CTA opens the plaque');
+  assert.ok(opened.classes.includes('is-open'), 'the SOUL click runs the drop animation');
+  assert.deepEqual(opened.expanded, ['true', 'false'], 'both CTAs track the shared open state');
+
+  // Back-forward-cache lifecycle events put it straight back to closed.
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+  await page.waitForTimeout(60);
+  assertClosed(await readPlaque(), 'pagehide before bfcache freeze');
+
+  await page.locator('[data-studio-builds-toggle]').click();
+  await page.waitForTimeout(100);
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await page.waitForTimeout(60);
+  assertClosed(await readPlaque(), 'pageshow bfcache restore');
+
+  // Leaving TOOLS while it is open and coming back resets it immediately and keeps it closed.
+  await page.locator('[data-studio-builds-toggle]').click();
+  await page.waitForTimeout(100);
+  assert.equal((await readPlaque()).hidden, false, 'the plaque reopens for the route-change check');
+  await page.locator('.site-nav__link', { hasText: 'FREE BEATS' }).click();
+  await page.waitForTimeout(80);
+  await page.locator('.site-nav__link', { hasText: 'TOOLS' }).click();
+  await page.waitForTimeout(40);
+  assertClosed(await readPlaque(), 'TOOLS re-entry');
+  await page.waitForTimeout(1700);
+  assertClosed(await readPlaque(), 'TOOLS after the drop animation window');
+
+  for (const failure of errors) assert.fail(`page error: ${failure}`);
+  await context.close();
+});
+
 test('the app gate verifies the code and records the subscriber in Supabase', async () => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await context.newPage();
@@ -1242,7 +1317,7 @@ test('kyrolll MELTDOWN lives in TOOLS, locked until the countdown lands', async 
   assert.equal(await page.evaluate(() => document.querySelector('#studio-builds').hidden), false,
     'the MELTDOWN CTA opens the shared MANAGER plaque');
   await page.locator('[data-meltdown-builds-toggle]').click();
-  await page.waitForTimeout(750);
+  await page.waitForFunction(() => document.querySelector('#studio-builds').hidden, null, { timeout: 2500 });
   assert.equal(await page.evaluate(() => document.querySelector('#studio-builds').hidden), true,
     'the MELTDOWN CTA closes the shared MANAGER plaque');
 

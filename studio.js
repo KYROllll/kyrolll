@@ -332,14 +332,16 @@
   /* Leaving the view while a card is tilted never fires pointerleave, because
      the section goes `hidden` under the pointer. Settle it on the way out so a
      return never shows a stale angle. The same observer starts the release
-     sync the first time the tools view is actually looked at. */
+     sync the first time the tools view is actually looked at and forces the
+     MANAGER plaque strictly closed on every entrance, never restoring an old
+     open/half-retracted state. */
   new MutationObserver(() => {
+    resetBuildsClosed();
     if (!section.hidden) {
       syncFromGitHub();
       return;
     }
     stopTilt();
-    if (buildsOpen) setBuilds(false, false);
   }).observe(section, { attributes: true, attributeFilter: ["hidden"] });
   if (!section.hidden) syncFromGitHub();
 
@@ -1045,6 +1047,24 @@
     buildsCard.classList.remove("is-closing");
   }
 
+  /* A view entry or a back-forward-cache restore is not an open gesture: force
+     the shared plaque back to its authored closed state, clearing any pending
+     retract timer/listener, animation class and aria-expanded marker. */
+  function resetBuildsClosed() {
+    if (!buildsCard) return;
+    const hadState = buildsOpen || !buildsCard.hidden ||
+      buildsCard.classList.contains("is-open") || buildsCard.classList.contains("is-closing");
+    cancelBuildsHide();
+    buildsOpen = false;
+    buildsTrigger = null;
+    buildsCard.hidden = true;
+    buildsCard.classList.remove("is-open", "is-closing");
+    qa('.studio-cta[aria-controls="studio-builds"]').forEach((toggle) => {
+      toggle.setAttribute("aria-expanded", "false");
+    });
+    if (hadState) resetTilt(buildsHang || buildsCard);
+  }
+
   /* The cord, hook and plaque are one animated rig, so a single `animationend`
      on the wrapper is the exact moment the combined retraction is complete.
      The duration is read back from CSS rather than duplicated here, and a
@@ -1077,6 +1097,7 @@
     buildsOpen = next;
     if (trigger) buildsTrigger = trigger;
     qa('.studio-cta[aria-controls="studio-builds"]').forEach((toggle) => {
+      if (toggle.hasAttribute("data-meltdown-notify")) return;
       toggle.setAttribute("aria-expanded", next ? "true" : "false");
     });
     cancelBuildsHide();
@@ -1120,6 +1141,16 @@
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || !buildsOpen) return;
     setBuilds(false, true);
+  });
+
+  /* The plaque is strictly click-triggered. Start closed, and close it again on
+     every bfcache/page restore or view entry so no old page state, hash, query
+     parameter or deferred callback can show it without a plugin CTA click. */
+  resetBuildsClosed();
+  window.addEventListener("pagehide", resetBuildsClosed);
+  window.addEventListener("pageshow", () => {
+    resetBuildsClosed();
+    if (!section.hidden) syncFromGitHub();
   });
 
   /* ------------------------------------------------------------- lock */
