@@ -1274,7 +1274,7 @@
      reaches 2026-12-25T00:00:00 the card is locked: no artwork src, no
      download action. The exact instant the clock lands the real artwork is
      loaded and the CTA joins every other plugin download action by opening
-     the one shared kyrolll MANAGER build table and app gate. */
+     the one shared kyrolll MANAGER build table and app gate when clicked. */
   const drop = window.KYROlll_PLUGIN_DROP || null;
   if (drop && section) {
     const dropCard = section.querySelector("[data-meltdown-card]");
@@ -1354,7 +1354,6 @@
       if (dropCtaLabel) {
         dropCtaLabel.innerHTML = '<span>GET IT IN</span>' + BRAND_LOGO_HTML + '<span>MANAGER</span>';
       }
-      if (!section.hidden) setBuilds(true, false, dropToggle);
     }
 
     function tickDrop() {
@@ -1415,14 +1414,6 @@
       trigger.dataset.calendarState = "added";
       window.setTimeout(() => { delete trigger.dataset.calendarState; }, 2400);
     });
-
-    if (typeof MutationObserver !== "undefined") {
-      new MutationObserver(() => {
-        if (!section.hidden) {
-          if (dropUnlocked && !buildsOpen) setBuilds(true, false, dropToggle);
-        }
-      }).observe(section, { attributes: true, attributeFilter: ["hidden"] });
-    }
 
     armDropClock();
   }

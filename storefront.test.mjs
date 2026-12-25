@@ -1210,6 +1210,7 @@ test('kyrolll MELTDOWN lives in TOOLS, locked until the countdown lands', async 
       pluginRows: document.querySelectorAll('[data-meltdown-download]').length,
       plaqueHidden: plaque.hidden,
       plaqueTitle: document.querySelector('#studio-builds-title')?.textContent.trim(),
+      toggleExpanded: toggle.getAttribute('aria-expanded'),
     };
   });
   assert.equal(unlocked.lockedClass, false, 'the countdown unlocks the card automatically');
@@ -1232,13 +1233,27 @@ test('kyrolll MELTDOWN lives in TOOLS, locked until the countdown lands', async 
   assert.match(unlocked.rows[0].file, /KYROlll-MANAGER-1\.0\.18-arm64\.dmg$/);
   assert.match(unlocked.rows[1].file, /KYROlll-MANAGER-1\.0\.18-x64\.dmg$/);
   assert.match(unlocked.rows[2].file, /KYROlll-MANAGER-Setup-1\.0\.18\.exe$/);
-  assert.equal(unlocked.plaqueHidden, false, 'the shared MANAGER plaque opens when the drop unlocks');
+  assert.equal(unlocked.plaqueHidden, true, 'the shared MANAGER plaque stays closed when the drop unlocks');
+  assert.equal(unlocked.toggleExpanded, 'false', 'the unlocked CTA reports the shared plaque as closed');
 
-  // The unlocked CTA toggles the same shared MANAGER plaque as SOUL.
+  // The unlocked CTA opens and closes the same shared MANAGER plaque as SOUL.
+  await page.locator('[data-meltdown-builds-toggle]').click();
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => document.querySelector('#studio-builds').hidden), false,
+    'the MELTDOWN CTA opens the shared MANAGER plaque');
   await page.locator('[data-meltdown-builds-toggle]').click();
   await page.waitForTimeout(750);
   assert.equal(await page.evaluate(() => document.querySelector('#studio-builds').hidden), true,
     'the MELTDOWN CTA closes the shared MANAGER plaque');
+
+  // Leaving and re-entering TOOLS must not auto-open the shared plaque.
+  await page.locator('.site-nav__link', { hasText: 'FREE BEATS' }).click();
+  await page.waitForTimeout(120);
+  await page.locator('.site-nav__link', { hasText: 'TOOLS' }).click();
+  await page.waitForTimeout(260);
+  assert.equal(await page.evaluate(() => document.querySelector('#studio-builds').hidden), true,
+    're-entering TOOLS keeps the shared MANAGER plaque closed until a CTA is clicked');
+
   await page.locator('[data-meltdown-builds-toggle]').click();
   await page.waitForTimeout(1800);
   assert.equal(await page.evaluate(() => document.querySelector('#studio-builds').hidden), false,
