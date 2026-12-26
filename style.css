@@ -2487,10 +2487,13 @@ html.vinyl-dragging * {
 }
 .drop-calendar:hover,
 .drop-calendar:focus-visible,
+.drop-calendar:active,
 .yx-calendar-btn:hover,
-.yx-calendar-btn:focus-visible {
+.yx-calendar-btn:focus-visible,
+.yx-calendar-btn:active {
   border-color: #ffffff;
-  background: #141414;
+  background: #ffffff;
+  color: #050505;
   outline: none;
 }
 .drop-calendar[data-calendar-state="added"],
@@ -2532,9 +2535,11 @@ html.vinyl-dragging * {
 }
 .yx-calendar-sub__link:hover,
 .yx-calendar-sub__link:focus-visible,
+.yx-calendar-sub__link:active,
 .yx-calendar-sub__link[data-calendar-state="copied"] {
   border-color: #ffffff;
-  background: #141414;
+  background: #ffffff;
+  color: #050505;
   outline: none;
 }
 .yx-calendar-sub__copy[data-calendar-state="error"] { border-color: #888888; color: #888888; }
@@ -2805,6 +2810,85 @@ html.vinyl-dragging * {
     border-color: rgba(255, 255, 255, .18);
     background: rgba(255, 255, 255, .03);
   }
+}
+/* Hovering, focusing or pressing a setup step (or any nested option row) flips
+   it to crisp white with dark ink. The walkthrough animation is dropped while
+   hovered so its dimmed frame cannot override the highlight. */
+.yx-calendar-sync__step:hover,
+.yx-calendar-sync__step:focus-within,
+.yx-calendar-sync__step:active {
+  animation: none;
+  opacity: 1;
+  border-color: #ffffff;
+  background: #ffffff;
+  color: #050505;
+}
+.yx-calendar-sync__step:hover .yx-calendar-sync__step-num,
+.yx-calendar-sync__step:focus-within .yx-calendar-sync__step-num,
+.yx-calendar-sync__step:active .yx-calendar-sync__step-num {
+  border-color: #050505;
+  color: #050505;
+  background: transparent;
+}
+.yx-calendar-sync__step:hover .yx-calendar-sync__step-title,
+.yx-calendar-sync__step:focus-within .yx-calendar-sync__step-title,
+.yx-calendar-sync__step:active .yx-calendar-sync__step-title {
+  color: #050505;
+}
+.yx-calendar-sync__step:hover .yx-calendar-sync__step-copy,
+.yx-calendar-sync__step:focus-within .yx-calendar-sync__step-copy,
+.yx-calendar-sync__step:active .yx-calendar-sync__step-copy {
+  color: #222222;
+}
+.yx-calendar-sync__step:hover .yx-calendar-sync__step-visual,
+.yx-calendar-sync__step:focus-within .yx-calendar-sync__step-visual,
+.yx-calendar-sync__step:active .yx-calendar-sync__step-visual {
+  color: #050505;
+}
+.yx-calendar-sync__step:hover .yx-calendar-sync__feed-card,
+.yx-calendar-sync__step:hover .yx-calendar-sync__info-row,
+.yx-calendar-sync__step:focus-within .yx-calendar-sync__feed-card,
+.yx-calendar-sync__step:focus-within .yx-calendar-sync__info-row,
+.yx-calendar-sync__step:active .yx-calendar-sync__feed-card,
+.yx-calendar-sync__step:active .yx-calendar-sync__info-row,
+.yx-calendar-sync__step:hover .yx-calendar-sync__refresh-new span,
+.yx-calendar-sync__step:focus-within .yx-calendar-sync__refresh-new span,
+.yx-calendar-sync__step:active .yx-calendar-sync__refresh-new span,
+.yx-calendar-sync__step:hover .yx-calendar-sync__drop,
+.yx-calendar-sync__step:focus-within .yx-calendar-sync__drop,
+.yx-calendar-sync__step:active .yx-calendar-sync__drop {
+  animation: none;
+  border-color: #050505;
+  background: transparent;
+  color: #050505;
+}
+.yx-calendar-sync__step:hover .yx-calendar-sync__feed-card b,
+.yx-calendar-sync__step:hover .yx-calendar-sync__info-row b,
+.yx-calendar-sync__step:focus-within .yx-calendar-sync__feed-card b,
+.yx-calendar-sync__step:focus-within .yx-calendar-sync__info-row b,
+.yx-calendar-sync__step:active .yx-calendar-sync__feed-card b,
+.yx-calendar-sync__step:active .yx-calendar-sync__info-row b {
+  color: #050505;
+}
+.yx-calendar-sync__step:hover .yx-calendar-sync__refresh-old,
+.yx-calendar-sync__step:focus-within .yx-calendar-sync__refresh-old,
+.yx-calendar-sync__step:active .yx-calendar-sync__refresh-old {
+  color: #555555;
+}
+.yx-calendar-sync__step:hover .yx-calendar-sync__refresh-arrow,
+.yx-calendar-sync__step:focus-within .yx-calendar-sync__refresh-arrow,
+.yx-calendar-sync__step:active .yx-calendar-sync__refresh-arrow {
+  color: #050505;
+}
+.yx-calendar-sync__step:hover .yx-calendar-sync__pulse,
+.yx-calendar-sync__step:focus-within .yx-calendar-sync__pulse,
+.yx-calendar-sync__step:active .yx-calendar-sync__pulse,
+.yx-calendar-sync__step:hover .yx-calendar-sync__feed-dot,
+.yx-calendar-sync__step:focus-within .yx-calendar-sync__feed-dot,
+.yx-calendar-sync__step:active .yx-calendar-sync__feed-dot {
+  animation: none;
+  box-shadow: none;
+  background: #050505;
 }
 
 /* The CALENDAR view: one chronological timeline of scheduled beat releases
@@ -8275,12 +8359,29 @@ html.app-gate-open { overflow: hidden; }
   padding: 14px 18px;
   border-color: rgba(255, 255, 255, .55);
   background: rgba(255, 255, 255, .06);
+  color: #ffffff;
   font-size: 11px;
   letter-spacing: .18em;
   text-align: center;
   text-decoration: none;
   cursor: pointer;
   touch-action: manipulation;
+  transition: background-color .16s ease, color .16s ease, border-color .16s ease;
+}
+/* These controls sit under a higher-specificity base rule, so their hover,
+   focus, press and copied/added states restate the white fill with dark ink. */
+.notify-gate__calendar-links a.notify-gate__calendar-btn:hover,
+.notify-gate__calendar-links a.notify-gate__calendar-btn:focus-visible,
+.notify-gate__calendar-links a.notify-gate__calendar-btn:active,
+.notify-gate__calendar-links a.notify-gate__calendar-btn[data-calendar-state="added"],
+.notify-gate__calendar-links button.notify-gate__calendar-btn:hover,
+.notify-gate__calendar-links button.notify-gate__calendar-btn:focus-visible,
+.notify-gate__calendar-links button.notify-gate__calendar-btn:active,
+.notify-gate__calendar-links button.notify-gate__calendar-btn[data-calendar-state="copied"] {
+  border-color: #ffffff;
+  background: #ffffff;
+  color: #050505;
+  outline: none;
 }
 .notify-gate__calendar-note {
   margin: 10px 0 0;
@@ -8380,11 +8481,13 @@ html.app-gate-open { overflow: hidden; }
 }
 .notify-gate__calendar-btn:hover,
 .notify-gate__calendar-btn:focus-visible,
+.notify-gate__calendar-btn:active,
 .notify-gate__calendar-btn[data-calendar-state="added"],
 .notify-gate__calendar-btn[data-calendar-state="copied"] {
   border-color: #fff;
   background: #fff;
-  color: #000;
+  color: #050505;
+  outline: none;
 }
 /* === THE BRAND PLUGIN DROP FORGED-IRON + WARM AMBER PALETTE (NOTIFY GATE) START ===
    The MELTDOWN release alert wears the drop's own warm amber on its identity

@@ -255,6 +255,37 @@
   const CAL_MONTHS = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
     "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
   const pad2 = (value) => String(value).padStart(2, "0");
+
+  /* The in-site timeline also carries the first drop of each category when the
+     shared catalog/feed does not schedule it. Both instants are verified in the
+     repo history, never invented:
+       - FLESH: commit 0cf0564 "add first beat FLESH" (2026-10-08 16:01:57 +03:00)
+       - kyrolll SOUL: commit 3ded995 "Update storefront to kyrolll SOUL v1.4.0
+         and MANAGER v1.0.18" (2026-12-12 14:23:02 +02:00)
+     The subscription feed in worker/calendar.js stays untouched, so its UIDs,
+     SEQUENCE values and VALARMs do not change. */
+  const CALENDAR_FIRST_BEAT_DATES = {
+    flesh: "2026-10-08T16:01:57+03:00",
+  };
+  const CALENDAR_EXTRA_PLUGINS = [{
+    id: "kyrolll-soul",
+    slug: "soul",
+    routeId: "soul",
+    aliases: ["kyrolll-soul", "kyrolll soul"],
+    name: "kyrolll SOUL",
+    shortName: "SOUL",
+    model: "V1.4.0",
+    version: "1.4.0",
+    releaseDate: "2026-12-12",
+    releaseAt: "2026-12-12T14:23:02+02:00",
+    releaseTimezone: CAL_TIMEZONE,
+    formats: ["AU", "VST3"],
+    platforms: ["APPLE SILICON + INTEL"],
+    image: "assets/studio/kyrolll-soul-plugin.webp",
+    imageWidth: 946,
+    imageHeight: 1136,
+    cardSelector: "[data-studio-card=\"soul\"]",
+  }];
   let calendarPartsFormat = null;
   try {
     calendarPartsFormat = new Intl.DateTimeFormat("en-US", {
@@ -322,7 +353,17 @@
     const entries = [];
     const scheduledBeats = newest.filter((beat) => beat && beat.releaseAt);
     scheduledBeats.forEach((beat) => entries.push({ kind: "beat", item: beat, at: calendarStamp(beat) }));
+    Object.keys(CALENDAR_FIRST_BEAT_DATES).forEach((key) => {
+      const beat = newest.find((item) => item && (
+        item.slug === key || item.id === key ||
+        (Array.isArray(item.aliases) && item.aliases.includes(key))
+      ));
+      if (!beat || beat.releaseAt) return;
+      const datedBeat = Object.assign({}, beat, { releaseAt: CALENDAR_FIRST_BEAT_DATES[key] });
+      entries.push({ kind: "beat", item: datedBeat, at: calendarStamp(datedBeat) });
+    });
     if (PLUGIN_DROP) entries.push({ kind: "plugin", item: PLUGIN_DROP, at: calendarStamp(PLUGIN_DROP) });
+    CALENDAR_EXTRA_PLUGINS.forEach((plugin) => entries.push({ kind: "plugin", item: plugin, at: calendarStamp(plugin) }));
     return entries.sort((a, b) => a.at - b.at);
   }
 
@@ -820,14 +861,32 @@
   }
 
   /* A plug-in drop routes to the unified STUDIO TOOLS catalog where kyrolll
-     MELTDOWN lives. The shared MANAGER plaque (#studio-builds) stays closed on
-     entry — only the MELTDOWN CTA opens it — and the view entry resets it. */
+     SOUL and MELTDOWN live. The shared MANAGER plaque (#studio-builds) stays
+     closed on entry — only a product CTA opens it — and the view entry resets
+     it. */
+  function pluginTargetFor(id) {
+    const key = String(id || "").trim().toLowerCase();
+    if (!key) return null;
+    const targets = [];
+    if (PLUGIN_DROP) targets.push({ drop: PLUGIN_DROP, selector: "[data-meltdown-card]" });
+    CALENDAR_EXTRA_PLUGINS.forEach((drop) => targets.push({
+      drop: drop,
+      selector: drop.cardSelector || ".studio-card--plugin:not(.studio-card--meltdown)",
+    }));
+    for (const target of targets) {
+      const drop = target.drop;
+      const keys = [drop.slug, drop.id, drop.model, drop.routeId]
+        .concat(Array.isArray(drop.aliases) ? drop.aliases : [])
+        .map((value) => String(value || "").trim().toLowerCase())
+        .filter(Boolean);
+      if (keys.includes(key)) return target;
+    }
+    return null;
+  }
+
   function routeToPluginDrop(id, push) {
-    const drop = PLUGIN_DROP;
-    const keys = drop
-      ? [drop.slug, drop.id, drop.model].map((value) => String(value || "").trim().toLowerCase()).filter(Boolean)
-      : [];
-    if (!drop || !keys.includes(String(id || "").trim().toLowerCase())) return false;
+    const target = pluginTargetFor(id);
+    if (!target) return false;
     if (state.view !== "tools") setView("tools", push === true, false);
     if (push === true) {
       /* setView pushed the canonical ?view=tools entry; the focus parameter is
@@ -838,7 +897,9 @@
       url.searchParams.set("view", "tools");
       history.replaceState({ view: "tools" }, "", url.pathname + url.search);
     }
-    const dropCard = document.querySelector("[data-meltdown-card]");
+    let dropCard = document.querySelector(target.selector);
+    if (!dropCard && target.drop === PLUGIN_DROP) dropCard = document.querySelector("[data-meltdown-card]");
+    if (!dropCard) dropCard = document.querySelector(".studio-card--plugin:not(.studio-card--meltdown)");
     if (dropCard && typeof dropCard.scrollIntoView === "function") {
       dropCard.scrollIntoView({ block: "center", behavior: reduced.matches ? "auto" : "smooth" });
     }

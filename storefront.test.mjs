@@ -303,6 +303,7 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
       count: document.querySelector('[data-yx-calendar-count]')?.textContent,
       sory: cell('2026-12-23'),
       nocap: cell('2026-12-04'),
+      soul: cell('2026-12-12'),
       meltdown: cell('2026-12-25'),
       subscribe: (() => {
         const button = document.querySelector('#yx-calendar [data-calendar-open]');
@@ -318,11 +319,12 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
   assert.equal(view.month, 'DECEMBER 2026', 'the calendar opens on the month that holds today');
   assert.deepEqual(view.today, { key: '2026-12-25', current: 'date' }, 'today is highlighted in Asia/Jerusalem');
   assert.deepEqual(view.filters.map((item) => item.label), ['ALL', 'BEATS', 'PLUG-INS'], 'the three category filters are present');
-  assert.deepEqual(view.days, ['2026-12-04', '2026-12-23', '2026-12-25'], 'only scheduled days are actionable in the month');
+  assert.deepEqual(view.days, ['2026-12-04', '2026-12-12', '2026-12-23', '2026-12-25'], 'only scheduled days are actionable in the month');
   assert.equal(view.dayHidden, true, 'the day schedule starts closed');
-  assert.equal(view.count, '12', 'eleven scheduled beats plus the MELTDOWN plug-in drop are counted');
+  assert.equal(view.count, '14', 'eleven scheduled beats plus FLESH, SOUL and MELTDOWN are counted');
   assert.match(view.sory.text, /23 .*SORY/, 'SORY carries its release day and name');
   assert.match(view.nocap.text, /04 .*NO CAP/, 'NO CAP carries its release day and name');
+  assert.match(view.soul.text, /12 .*SOUL/, 'SOUL carries its release day and name');
   assert.match(view.meltdown.text, /25 .*MELTDOWN/, 'MELTDOWN carries its release day and name');
   assert.match(view.subscribe.label, /SUBSCRIBE TO CALENDAR/i, 'the view carries its dedicated subscribe action');
   assert.equal(view.subscribe.expanded, 'false');
@@ -337,7 +339,34 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
   assert.equal(nov.month, 'NOVEMBER 2026', 'PREV moves to the previous month');
   assert.ok(nov.days.includes('2026-11-23'), 'TEXAS TAPE is marked in November');
   assert.match(nov.texas, /TEXAS TAPE/, 'the scheduled day carries its drop name');
-  await page.locator('[data-yx-calendar-next]').click();
+  // The first beat drop, FLESH, is on the timeline on its repo-verified date.
+  await page.locator('[data-yx-calendar-prev]').click();
+  const oct = await page.evaluate(() => ({
+    month: document.querySelector('[data-yx-calendar-month]')?.textContent.trim(),
+    flesh: document.querySelector('[data-yx-calendar-day="2026-10-08"]')?.innerText.replace(/\s+/g, ' ').trim(),
+  }));
+  assert.equal(oct.month, 'OCTOBER 2026', 'PREV reaches October 2026');
+  assert.match(oct.flesh, /08 .*FLESH/, 'FLESH carries its repo-verified release day and name');
+  await page.locator('[data-yx-calendar-day="2026-10-08"]').click();
+  await page.waitForFunction(() => document.querySelector('[data-yx-calendar-stage]')?.classList.contains('is-day'));
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('#yx-calendar-day')).visibility === 'visible');
+  const fleshDay = await page.evaluate(() => {
+    const card = document.querySelector('#yx-calendar-list [data-yx-calendar-kind="beat"]');
+    return {
+      text: card?.innerText.replace(/\s+/g, ' ').trim(),
+      img: card?.querySelector('img')?.getAttribute('src'),
+      id: card?.getAttribute('data-yx-calendar-beat'),
+    };
+  });
+  assert.match(fleshDay.text, /BEAT DROP/, 'FLESH opens in the day schedule as a beat drop');
+  assert.match(fleshDay.text, /FLESH/, 'the FLESH day slot names the record');
+  assert.match(fleshDay.text, /OUT NOW/, 'FLESH is live');
+  assert.match(fleshDay.text, /OPEN RECORD/, 'the FLESH slot opens its record');
+  assert.match(fleshDay.img, /flesh\.webp/, 'FLESH keeps its FREE BEATS cover art');
+  await page.locator('[data-yx-calendar-back]').click();
+  await page.waitForFunction(() => !document.querySelector('[data-yx-calendar-stage]')?.classList.contains('is-day'));
+  await page.waitForFunction(() => document.querySelector('#yx-calendar-day').hidden);
+  await page.locator('[data-yx-calendar-today]').click();
   await page.locator('[data-yx-calendar-next]').click();
   assert.equal(await page.locator('[data-yx-calendar-month]').textContent(), 'JANUARY 2027', 'NEXT moves to the next month');
   await page.locator('[data-yx-calendar-today]').click();
@@ -349,12 +378,13 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
   assert.equal(await page.locator('[data-yx-calendar-day="2026-12-25"]').count(), 0, 'the plug-in day is hidden under BEATS');
   assert.equal(await page.locator('[data-yx-calendar-filter="beats"]').getAttribute('aria-pressed'), 'true');
   await page.locator('[data-yx-calendar-filter="plugins"]').click();
-  assert.equal(await page.locator('[data-yx-calendar-day]').count(), 1, 'PLUG-INS shows only the plug-in day');
+  assert.equal(await page.locator('[data-yx-calendar-day]').count(), 2, 'PLUG-INS shows SOUL and MELTDOWN');
+  assert.equal(await page.locator('[data-yx-calendar-day="2026-12-12"]').count(), 1);
   assert.equal(await page.locator('[data-yx-calendar-day="2026-12-25"]').count(), 1);
   assert.equal(await page.locator('[data-yx-calendar-filter="plugins"]').getAttribute('aria-pressed'), 'true');
   await page.locator('[data-yx-calendar-filter="all"]').click();
-  assert.equal(await page.locator('[data-yx-calendar-day]').count(), 3, 'ALL restores the full month');
-  assert.equal(await page.locator('[data-yx-calendar-count]').textContent(), '12');
+  assert.equal(await page.locator('[data-yx-calendar-day]').count(), 4, 'ALL restores the full month');
+  assert.equal(await page.locator('[data-yx-calendar-count]').textContent(), '14');
 
   // Choosing a scheduled day animates into the day schedule with time slots and actions.
   await page.locator('[data-yx-calendar-day="2026-12-25"]').click();
@@ -493,6 +523,71 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
   assert.equal(modal.anim.drop, 'yxCalendarSyncDrop');
   assert.equal(modal.anim.feed, 'yxCalendarSyncPulse');
 
+  // Hover, focus and press inside the modal flip controls to crisp white with dark ink.
+  const appleControl = page.locator('.app-gate__sheet [data-calendar-link="apple"]');
+  await appleControl.hover();
+  await page.waitForTimeout(450);
+  const appleHover = await appleControl.evaluate((node) => {
+    const style = getComputedStyle(node);
+    return { background: style.backgroundColor, color: style.color, border: style.borderTopColor };
+  });
+  assert.deepEqual(appleHover, {
+    background: 'rgb(255, 255, 255)', color: 'rgb(5, 5, 5)', border: 'rgb(255, 255, 255)',
+  }, 'APPLE / iOS / macOS highlights white with dark text on hover');
+
+  const copyControl = page.locator('.app-gate__sheet [data-calendar-copy]');
+  const copyBox = await copyControl.boundingBox();
+  await page.mouse.move(copyBox.x + copyBox.width / 2, copyBox.y + copyBox.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(450);
+  const copyPressed = await copyControl.evaluate((node) => {
+    const style = getComputedStyle(node);
+    return { background: style.backgroundColor, color: style.color };
+  });
+  await page.mouse.move(4, 4);
+  await page.mouse.up();
+  assert.deepEqual(copyPressed, { background: 'rgb(255, 255, 255)', color: 'rgb(5, 5, 5)' },
+    'COPY URL stays crisp white with dark text while pressed');
+
+  const step = page.locator('.app-gate__sheet .yx-calendar-sync__step').first();
+  await step.hover();
+  await page.waitForTimeout(120);
+  const stepHover = await step.evaluate((node) => {
+    const style = getComputedStyle(node);
+    const title = node.querySelector('.yx-calendar-sync__step-title');
+    const copy = node.querySelector('.yx-calendar-sync__step-copy');
+    return {
+      background: style.backgroundColor,
+      animation: style.animationName,
+      opacity: style.opacity,
+      title: getComputedStyle(title).color,
+      copy: getComputedStyle(copy).color,
+    };
+  });
+  assert.equal(stepHover.background, 'rgb(255, 255, 255)', 'a setup step highlights white on hover');
+  assert.equal(stepHover.animation, 'none', 'a hovered step drops the dimmed walkthrough animation');
+  assert.equal(stepHover.opacity, '1', 'a hovered step stays fully visible');
+  assert.equal(stepHover.title, 'rgb(5, 5, 5)', 'a hovered step title flips to dark ink');
+  assert.equal(stepHover.copy, 'rgb(34, 34, 34)', 'a hovered step copy flips to dark ink');
+
+  await page.locator('[data-calendar-cancel]').focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.waitForTimeout(450);
+  const copyFocus = await page.evaluate(() => {
+    const node = document.activeElement;
+    const style = getComputedStyle(node);
+    return {
+      copy: node?.hasAttribute('data-calendar-copy') === true,
+      focusVisible: node?.matches(':focus-visible') === true,
+      background: style.backgroundColor,
+      color: style.color,
+    };
+  });
+  assert.equal(copyFocus.copy, true, 'Shift+Tab focuses COPY URL');
+  assert.equal(copyFocus.focusVisible, true, 'keyboard focus matches :focus-visible on COPY URL');
+  assert.equal(copyFocus.background, 'rgb(255, 255, 255)', 'focused COPY URL highlights white');
+  assert.equal(copyFocus.color, 'rgb(5, 5, 5)', 'focused COPY URL uses dark text');
+
   await page.locator('.app-gate__sheet [data-calendar-copy]').click();
   await page.waitForFunction(() => document.querySelector('.app-gate__sheet [data-calendar-copy]')?.dataset.calendarState === 'copied');
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), modal.copyValue,
@@ -531,7 +626,48 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
   assert.equal(await page.locator('#yx-calendar').isVisible(), true, 'closing the record returns to the calendar view');
   assert.doesNotMatch(page.url(), /focus=/, 'closing removes the focus parameter');
 
-  // A plug-in drop routes into the unified STUDIO TOOLS catalog with MANAGER closed.
+  // The first plug-in drop, SOUL, opens its TOOLS card with MANAGER closed.
+  await page.locator('[data-yx-calendar-back]').click();
+  await page.waitForFunction(() => !document.querySelector('[data-yx-calendar-stage]')?.classList.contains('is-day'));
+  await page.waitForFunction(() => document.querySelector('#yx-calendar-day').hidden);
+  await page.locator('[data-yx-calendar-filter="plugins"]').click();
+  await page.locator('[data-yx-calendar-day="2026-12-12"]').click();
+  await page.waitForFunction(() => document.querySelector('[data-yx-calendar-stage]')?.classList.contains('is-day'));
+  await page.waitForSelector('#yx-calendar-list [data-yx-calendar-plugin="soul"]');
+  const soulDay = await page.evaluate(() => {
+    const card = document.querySelector('#yx-calendar-list [data-yx-calendar-plugin="soul"]');
+    return {
+      text: card?.innerText.replace(/\s+/g, ' ').trim(),
+      img: card?.querySelector('img')?.getAttribute('src'),
+    };
+  });
+  assert.match(soulDay.text, /PLUG-IN DROP/, 'SOUL is listed as a plug-in drop');
+  assert.match(soulDay.text, /SOUL/, 'the day slot names SOUL');
+  assert.match(soulDay.text, /OUT NOW/, 'the released plug-in reads live at the test clock');
+  assert.match(soulDay.text, /OPEN IN STUDIO TOOLS/, 'the SOUL slot carries its TOOLS action');
+  assert.match(soulDay.img, /kyrolll-soul-plugin\.webp/, 'the slot shows the SOUL faceplate');
+  await page.locator('#yx-calendar-list [data-yx-calendar-plugin="soul"]').click();
+  await page.waitForSelector('#yx-tools:not([hidden])');
+  await page.waitForTimeout(120);
+  const soulRouted = await page.evaluate(() => ({
+    url: location.pathname + location.search,
+    active: document.querySelector('.site-nav__link.is-active')?.textContent.trim(),
+    calendarHidden: document.querySelector('#yx-calendar').hidden,
+    soulVisible: Boolean(document.querySelector('[data-studio-card="soul"]')?.getClientRects().length),
+    buildsHidden: document.querySelector('#studio-builds')?.hidden,
+    modal: Boolean(document.querySelector('.app-gate')),
+  }));
+  assert.match(soulRouted.url, /view=tools/, 'the SOUL card routes to the TOOLS view');
+  assert.doesNotMatch(soulRouted.url, /focus=/, 'the calendar focus parameter is cleared');
+  assert.equal(soulRouted.active, 'TOOLS', 'TOOLS becomes the active category');
+  assert.equal(soulRouted.calendarHidden, true);
+  assert.equal(soulRouted.soulVisible, true, 'the SOUL card is on screen');
+  assert.equal(soulRouted.buildsHidden, true, 'the shared MANAGER plaque stays closed on entry');
+  assert.equal(soulRouted.modal, false, 'routing to TOOLS never auto-opens the calendar modal');
+
+  // Back to CALENDAR, then MELTDOWN routes to TOOLS the same way.
+  await page.locator('.site-nav__calendar').click();
+  await page.waitForSelector('#yx-calendar:not([hidden])');
   await page.locator('[data-yx-calendar-back]').click();
   await page.waitForFunction(() => !document.querySelector('[data-yx-calendar-stage]')?.classList.contains('is-day'));
   await page.waitForFunction(() => document.querySelector('#yx-calendar-day').hidden);
