@@ -173,19 +173,69 @@
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char];
     });
   }
-  /* One compact live-sync pulse shared by every calendar subscription surface:
-     a quiet strip that shows the feed updating and the newest drops arriving,
-     without a tutorial. Motion is CSS-only and rests under reduced motion. */
+  /* The animated calendar setup guide shared by every subscription surface:
+     add the feed, open Info, switch auto-refresh from Every week to Every 5
+     minutes / Every hour, then watch the live-sync pulse pick up new drops.
+     The four steps light in sequence on one CSS clock; reduced motion and the
+     shared motion pause hold every step visible and still. */
   function calendarSyncMarkup(feed) {
     const url = String(feed || calendarFeedUrl("all"));
-    const label = "LIVE SYNC — NEW DROPS SORY AND MELTDOWN APPEAR AUTOMATICALLY FROM " + url + ".";
+    const label = "CALENDAR SETUP GUIDE — 1 ADD FEED, 2 OPEN INFO, 3 SET AUTO-REFRESH FROM EVERY WEEK TO EVERY 5 MINUTES OR EVERY HOUR, 4 LIVE SYNC: NEW DROPS SORY AND MELTDOWN APPEAR AUTOMATICALLY FROM " + url + ".";
+    const infoGlyph = '<svg class="yx-calendar-sync__info-glyph" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="4.6"/><path d="M6 5.4v3M6 3.5v.1"/></svg>';
     return '<div class="yx-calendar-sync" role="img" aria-label="' + escapeCalendarMarkup(label) + '">' +
         '<span class="yx-calendar-sync__rail" aria-hidden="true"><span class="yx-calendar-sync__rail-dot"></span></span>' +
-        '<span class="yx-calendar-sync__label"><span class="yx-calendar-sync__pulse" aria-hidden="true"></span>LIVE SYNC</span>' +
-        '<span class="yx-calendar-sync__drops">' +
-          '<span class="yx-calendar-sync__drop yx-calendar-sync__drop--sory">SORY</span>' +
-          '<span class="yx-calendar-sync__drop yx-calendar-sync__drop--meltdown">MELTDOWN</span>' +
-        '</span>' +
+        '<div class="yx-calendar-sync__head">' +
+          '<span class="yx-calendar-sync__label"><span class="yx-calendar-sync__pulse" aria-hidden="true"></span>LIVE SYNC</span>' +
+          '<span class="yx-calendar-sync__tag">SETUP GUIDE // 4 STEPS</span>' +
+        '</div>' +
+        '<ol class="yx-calendar-sync__steps">' +
+          '<li class="yx-calendar-sync__step yx-calendar-sync__step--feed">' +
+            '<span class="yx-calendar-sync__step-num" aria-hidden="true">01</span>' +
+            '<span class="yx-calendar-sync__step-body">' +
+              '<span class="yx-calendar-sync__step-title">ADD FEED</span>' +
+              '<span class="yx-calendar-sync__step-copy">TAP APPLE / IOS / MACOS OR PASTE THE COPIED URL INTO YOUR CALENDAR.</span>' +
+              '<span class="yx-calendar-sync__step-visual yx-calendar-sync__feed-card" aria-hidden="true">' +
+                '<span class="yx-calendar-sync__feed-dot"></span><span>CALENDAR.ICS</span><b>+ ADD</b>' +
+              '</span>' +
+            '</span>' +
+          '</li>' +
+          '<li class="yx-calendar-sync__step yx-calendar-sync__step--info">' +
+            '<span class="yx-calendar-sync__step-num" aria-hidden="true">02</span>' +
+            '<span class="yx-calendar-sync__step-body">' +
+              '<span class="yx-calendar-sync__step-title">OPEN INFO</span>' +
+              '<span class="yx-calendar-sync__step-copy">SELECT THE SUBSCRIBED CALENDAR, THEN OPEN ITS INFO PANEL.</span>' +
+              '<span class="yx-calendar-sync__step-visual yx-calendar-sync__info-row" aria-hidden="true">' +
+                infoGlyph + '<span>CALENDAR</span><b>INFO</b>' +
+              '</span>' +
+            '</span>' +
+          '</li>' +
+          '<li class="yx-calendar-sync__step yx-calendar-sync__step--refresh">' +
+            '<span class="yx-calendar-sync__step-num" aria-hidden="true">03</span>' +
+            '<span class="yx-calendar-sync__step-body">' +
+              '<span class="yx-calendar-sync__step-title">SET AUTO-REFRESH</span>' +
+              '<span class="yx-calendar-sync__step-copy">SWITCH AUTO-REFRESH FROM EVERY WEEK TO EVERY 5 MINUTES OR EVERY HOUR.</span>' +
+              '<span class="yx-calendar-sync__step-visual yx-calendar-sync__refresh" aria-hidden="true">' +
+                '<span class="yx-calendar-sync__refresh-old">EVERY WEEK</span>' +
+                '<span class="yx-calendar-sync__refresh-arrow">→</span>' +
+                '<span class="yx-calendar-sync__refresh-new"><span>EVERY 5 MINUTES</span><span>EVERY HOUR</span></span>' +
+              '</span>' +
+            '</span>' +
+          '</li>' +
+          '<li class="yx-calendar-sync__step yx-calendar-sync__step--sync">' +
+            '<span class="yx-calendar-sync__step-num" aria-hidden="true">04</span>' +
+            '<span class="yx-calendar-sync__step-body">' +
+              '<span class="yx-calendar-sync__step-title">LIVE SYNC</span>' +
+              '<span class="yx-calendar-sync__step-copy">NEW DROPS LIKE SORY AND MELTDOWN APPEAR AUTOMATICALLY.</span>' +
+              '<span class="yx-calendar-sync__step-visual yx-calendar-sync__sync-row" aria-hidden="true">' +
+                '<span class="yx-calendar-sync__pulse"></span>' +
+                '<span class="yx-calendar-sync__drops">' +
+                  '<span class="yx-calendar-sync__drop yx-calendar-sync__drop--sory">SORY</span>' +
+                  '<span class="yx-calendar-sync__drop yx-calendar-sync__drop--meltdown">MELTDOWN</span>' +
+                '</span>' +
+              '</span>' +
+            '</span>' +
+          '</li>' +
+        '</ol>' +
       '</div>';
   }
 

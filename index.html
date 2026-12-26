@@ -30,7 +30,7 @@
   </script>
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=2">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=2">
-  <link rel="stylesheet" href="style.css?v=278">
+  <link rel="stylesheet" href="style.css?v=280">
   <script src="header-offset.js?v=2" defer></script>
 </head>
 <body>
@@ -55,10 +55,10 @@
       <nav class="site-nav" aria-label="Store categories">
         <a class="site-nav__link is-active" href="index.html" data-yx-view="beats" aria-current="page">FREE BEATS</a>
         <a class="site-nav__link" href="index.html?view=tools" data-yx-view="tools">TOOLS</a>
-        <button class="site-nav__calendar" type="button" data-calendar-open aria-haspopup="dialog" aria-expanded="false">
+        <a class="site-nav__link site-nav__calendar" href="index.html?view=calendar" data-yx-view="calendar">
           <svg class="site-nav__calendar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15" rx="1.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>
           <span>CALENDAR</span>
-        </button>
+        </a>
       </nav>
       <div class="site-header__end">
         <button class="site-header__support" type="button" data-support-open>SUPPORT</button>
@@ -288,6 +288,50 @@
       <p class="yx-home__foot"><span>03</span> PRODUCTS <span>/</span> RECORDS, PLUG-INS &amp; SOFTWARE — MADE BY <span class="brand-logo" role="img" aria-label="kyrolll"><img class="brand-logo__flower" src="assets/kyrolll-logo.png?v=2" alt="" width="512" height="512" decoding="async"><img class="brand-logo__wordmark" src="assets/kyrolll-wordmark.png?v=2" alt="" width="429" height="100" decoding="async"></span></p>
     </section>
 
+    <section class="yx-home yx-calendar" id="yx-calendar" hidden aria-labelledby="yx-cal-title">
+      <div class="yx-home__head">
+        <p class="yx-eyebrow"><span class="brand-logo" role="img" aria-label="kyrolll"><img class="brand-logo__flower" src="assets/kyrolll-logo.png?v=2" alt="" width="512" height="512" decoding="async"><img class="brand-logo__wordmark" src="assets/kyrolll-wordmark.png?v=2" alt="" width="429" height="100" decoding="async"></span> — RELEASE TIMELINE <span>/</span> DROPS 001</p>
+        <h1 class="yx-title" id="yx-cal-title">CALENDAR</h1>
+        <p class="yx-lede">SCHEDULED BEAT RELEASES AND PLUG-IN DROPS ON ONE TIMELINE.<br>OPEN A RECORD TO STREAM IT — OR A PLUG-IN TO FIND IT IN STUDIO TOOLS.</p>
+      </div>
+      <div class="yx-calendar__bar" role="group" aria-label="Calendar filters and subscription">
+        <div class="yx-calendar__filters" role="toolbar" aria-label="FILTER DROPS">
+          <button class="yx-calendar__filter is-active" type="button" data-yx-calendar-filter="all" aria-pressed="true">ALL</button>
+          <button class="yx-calendar__filter" type="button" data-yx-calendar-filter="beats" aria-pressed="false">BEATS</button>
+          <button class="yx-calendar__filter" type="button" data-yx-calendar-filter="plugins" aria-pressed="false">PLUG-INS</button>
+        </div>
+        <button class="yx-calendar__subscribe" type="button" data-calendar-open aria-haspopup="dialog" aria-expanded="false">
+          <svg class="yx-calendar__subscribe-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15" rx="1.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M12 12.5v5M9.5 15h5"/></svg>
+          <span>SUBSCRIBE TO CALENDAR</span>
+        </button>
+      </div>
+      <div class="yx-calendar__stage" data-yx-calendar-stage>
+        <section class="yx-cal" data-yx-calendar-month-view aria-label="Month calendar">
+          <div class="yx-cal__nav">
+            <button class="yx-cal__nav-btn" type="button" data-yx-calendar-prev aria-label="Previous month">←</button>
+            <p class="yx-cal__month" data-yx-calendar-month aria-live="polite">DECEMBER 2026</p>
+            <button class="yx-cal__nav-btn" type="button" data-yx-calendar-next aria-label="Next month">→</button>
+            <button class="yx-cal__today-btn" type="button" data-yx-calendar-today>TODAY</button>
+          </div>
+          <div class="yx-cal__weekdays" aria-hidden="true">
+            <span>SUN</span><span>MON</span><span>TUE</span><span>WED</span><span>THU</span><span>FRI</span><span>SAT</span>
+          </div>
+          <div class="yx-cal__grid" id="yx-calendar-grid" data-yx-calendar-grid role="grid" aria-label="Month calendar"></div>
+        </section>
+        <section class="yx-cal-day" id="yx-calendar-day" hidden aria-label="Day schedule">
+          <div class="yx-cal-day__head">
+            <button class="yx-calendar__mode" type="button" data-yx-calendar-back><span aria-hidden="true">←</span> MONTH</button>
+            <div class="yx-cal-day__titles">
+              <p class="yx-cal-day__eyebrow">DAY SCHEDULE <span>/</span> ASIA/JERUSALEM</p>
+              <h2 class="yx-cal-day__title" data-yx-calendar-day-title></h2>
+            </div>
+          </div>
+          <div class="yx-calendar__slots" id="yx-calendar-list" data-yx-calendar-slots aria-label="Scheduled drops"></div>
+        </section>
+      </div>
+      <p class="yx-home__foot"><span data-yx-calendar-count>00</span> SCHEDULED DROPS <span>/</span> ALL DATES IN ASIA/JERUSALEM</p>
+    </section>
+
     <section class="yx-focus" id="yx-focus" hidden aria-labelledby="yx-focus-title" tabindex="-1">
       <div class="yx-focus__top">
         <button class="yx-focus__back" type="button" data-yx-close><span aria-hidden="true">←</span> <span data-yx-focus-back>ALL BEATS</span></button>
@@ -426,9 +470,9 @@
     </footer>
   </div>
 
-  <script src="catalog.js?v=81"></script>
-  <script src="calendar-modal.js?v=2"></script>
-  <script src="seo.js?v=6"></script>
+  <script src="catalog.js?v=82"></script>
+  <script src="calendar-modal.js?v=3"></script>
+  <script src="seo.js?v=7"></script>
   <script src="flower-spinner.js?v=5"></script>
   <script src="supabase-config.js?v=4"></script>
   <script src="supabase-auth.js?v=3"></script>
@@ -438,7 +482,7 @@
   <script src="license-pdf.js?v=41"></script>
   <script src="preview-player.js?v=13"></script>
   <script src="script.js?v=106"></script>
-  <script src="storefront.js?v=36"></script>
+  <script src="storefront.js?v=38"></script>
   <script src="studio.js?v=37"></script>
   <script src="holiday.js?v=6"></script>
   <script src="vinyl-deck.js?v=2"></script>

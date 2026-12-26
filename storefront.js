@@ -27,10 +27,21 @@
   const ARTWORKS = window.KYROlll_ARTWORKS || [];
   const HELPERS = window.KYROlll_HELPERS || {};
   const SEO = window.KYROlll_SEO || null;
+  const PLUGIN_DROP = window.KYROlll_PLUGIN_DROP || null;
   const grid = document.getElementById("yx-grid");
-  const home = document.querySelector(".yx-home:not(.yx-art):not(.yx-tools)");
+  const home = document.querySelector(".yx-home:not(.yx-art):not(.yx-tools):not(.yx-calendar)");
   const artView = document.getElementById("yx-artwork");
   const toolsView = document.getElementById("yx-tools");
+  const calendarView = document.getElementById("yx-calendar");
+  const calendarStage = document.querySelector("[data-yx-calendar-stage]");
+  const calendarMonthView = document.querySelector("[data-yx-calendar-month-view]");
+  const calendarGrid = document.getElementById("yx-calendar-grid");
+  const calendarMonthLabel = document.querySelector("[data-yx-calendar-month]");
+  const calendarDayPanel = document.getElementById("yx-calendar-day");
+  const calendarDayTitle = document.querySelector("[data-yx-calendar-day-title]");
+  const calendarList = document.getElementById("yx-calendar-list");
+  const calendarFilters = [...document.querySelectorAll("[data-yx-calendar-filter]")];
+  const calendarCount = document.querySelector("[data-yx-calendar-count]");
   const artGrid = document.getElementById("yx-art-grid");
   const artCount = document.querySelector("[data-yx-art-count]");
   const focus = document.getElementById("yx-focus");
@@ -50,6 +61,11 @@
     art: null,
     kind: null,
     view: "beats",
+    focusView: null,
+    calendarFilter: "all",
+    calendarMonth: null,
+    calendarDay: null,
+    calendarDayTimer: 0,
     zoomTimer: 0,
     zoomSeq: 0,
     releaseTimer: 0,
@@ -115,6 +131,7 @@
     if (state.beat) { SEO.beat(state.beat, legacy); return; }
     if (state.art) { SEO.artwork(state.art); return; }
     if (state.view === "tools") { SEO.tools(); return; }
+    if (state.view === "calendar" && SEO.calendar) { SEO.calendar(); return; }
     if (state.view === "art") { SEO.artworkView(); return; }
     SEO.home(legacy);
   }
@@ -139,8 +156,16 @@
       `<span class="yx-stamp__kicker">${owned ? "PRIVATE MASTER" : "EXCLUSIVE RIGHTS"}</span>` +
       `<span class="yx-stamp__line">${owned ? "OWNED // YOURS" : "CLAIMED // SOLD OUT"}</span>` +
     "</span>";
-  const gridFor = (kind) => (kind === "art" ? artGrid : grid);
-  const viewFor = (kind) => (kind === "art" ? artView : home);
+  const gridFor = (kind) => {
+    if (kind === "art") return artGrid;
+    if (state.focusView === "calendar") return calendarList;
+    return grid;
+  };
+  const viewFor = (kind) => {
+    if (kind === "art") return artView;
+    if (state.focusView === "calendar") return calendarView;
+    return home;
+  };
 
   /* The collection is the artwork register only. A piece points at the record it
      was drawn for; a record with no drawing is simply absent, so no beat
@@ -222,6 +247,312 @@
     artGrid.innerHTML = pieces.map(artCardHTML).join("");
     artGrid.inert = false;
     watchCovers(artGrid);
+  }
+
+  /* ------------------------------------------------------------ calendar view */
+
+  const CAL_TIMEZONE = "Asia/Jerusalem";
+  const CAL_MONTHS = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE",
+    "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
+  const pad2 = (value) => String(value).padStart(2, "0");
+  let calendarPartsFormat = null;
+  try {
+    calendarPartsFormat = new Intl.DateTimeFormat("en-US", {
+      timeZone: CAL_TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    });
+  } catch (error) { calendarPartsFormat = null; }
+
+  function calendarStamp(item) {
+    const at = HELPERS.releaseAt ? HELPERS.releaseAt(item) : Date.parse(item && item.releaseAt);
+    return Number.isFinite(at) ? at : 0;
+  }
+
+  function calendarZonedParts(ms) {
+    const fallback = new Date(Number.isFinite(ms) ? ms : Date.now());
+    const parts = {
+      year: String(fallback.getUTCFullYear()), month: pad2(fallback.getUTCMonth() + 1),
+      day: pad2(fallback.getUTCDate()), hour: pad2(fallback.getUTCHours()),
+      minute: pad2(fallback.getUTCMinutes()),
+    };
+    if (!calendarPartsFormat) return parts;
+    try {
+      const values = {};
+      calendarPartsFormat.formatToParts(new Date(ms)).forEach((part) => {
+        if (part.type !== "literal") values[part.type] = part.value;
+      });
+      if (!values.year) return parts;
+      return {
+        year: values.year,
+        month: values.month,
+        day: values.day,
+        hour: values.hour === "24" ? "00" : (values.hour || "00"),
+        minute: values.minute || "00",
+      };
+    } catch (error) { return parts; }
+  }
+
+  function calendarKey(ms) {
+    const parts = calendarZonedParts(ms);
+    return `${parts.year}-${parts.month}-${parts.day}`;
+  }
+
+  function calendarTodayParts() {
+    const ms = HELPERS.now ? HELPERS.now() : Date.now();
+    const parts = calendarZonedParts(ms);
+    return { year: Number(parts.year), month: Number(parts.month) - 1, key: `${parts.year}-${parts.month}-${parts.day}` };
+  }
+
+  function calendarDate(item) {
+    const at = calendarStamp(item);
+    const parts = calendarZonedParts(at);
+    const date = new Date(at);
+    const month = Number.isFinite(date.getTime())
+      ? date.toLocaleString("en-US", { timeZone: CAL_TIMEZONE, month: "short" }).toUpperCase()
+      : "";
+    return {
+      day: parts.day || "--",
+      month: month + " " + (parts.year || ""),
+      time: (parts.hour || "00") + ":" + (parts.minute || "00"),
+      zone: CAL_TIMEZONE.replace(/_/g, " ").toUpperCase(),
+    };
+  }
+
+  function calendarEntries() {
+    const entries = [];
+    const scheduledBeats = newest.filter((beat) => beat && beat.releaseAt);
+    scheduledBeats.forEach((beat) => entries.push({ kind: "beat", item: beat, at: calendarStamp(beat) }));
+    if (PLUGIN_DROP) entries.push({ kind: "plugin", item: PLUGIN_DROP, at: calendarStamp(PLUGIN_DROP) });
+    return entries.sort((a, b) => a.at - b.at);
+  }
+
+  function filteredCalendarEntries() {
+    return calendarEntries().filter((entry) => {
+      if (state.calendarFilter === "beats") return entry.kind === "beat";
+      if (state.calendarFilter === "plugins") return entry.kind === "plugin";
+      return true;
+    });
+  }
+
+  function calendarEntryName(entry) {
+    const item = entry.item;
+    if (entry.kind === "plugin") {
+      return String(item.shortName || item.name || "MELTDOWN").replace(/^KYROLLL\s+/i, "").toUpperCase();
+    }
+    return splitTitle(item).name.toUpperCase();
+  }
+
+  function calendarEnsureMonth() {
+    if (state.calendarMonth) return;
+    const today = calendarTodayParts();
+    state.calendarMonth = { year: today.year, month: today.month };
+  }
+
+  function calendarDayLabel(key) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(key || ""));
+    if (!match) return "";
+    const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+    if (!Number.isFinite(date.getTime())) return "";
+    const weekday = date.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long" }).toUpperCase();
+    return `${weekday} · ${match[3]} ${CAL_MONTHS[Number(match[2]) - 1]} ${match[1]}`;
+  }
+
+  function calendarStatusHTML(kind, item) {
+    if (kind === "beat" && isLocked(item)) {
+      return `<span class="yx-cal-card__status is-locked">${isOwned(item) ? "OWNED / YOURS" : "CLAIMED / SOLD OUT"}</span>`;
+    }
+    if (!isReleased(item)) {
+      return `<span class="yx-cal-card__status is-pending">DROPPING SOON <b data-calendar-countdown="${esc(item.id)}"${kind === "plugin" ? ' data-calendar-plugin="1"' : ""}>${esc(countdown(item))}</b></span>`;
+    }
+    return '<span class="yx-cal-card__status is-live">OUT NOW</span>';
+  }
+
+  function calendarCardHTML(entry, index) {
+    const item = entry.item;
+    const date = calendarDate(item);
+    const dateHTML = `<span class="yx-cal-card__date">` +
+        `<b class="yx-cal-card__day">${esc(date.day)}</b>` +
+        `<span class="yx-cal-card__month">${esc(date.month)}</span>` +
+        `<span class="yx-cal-card__time">${esc(date.time)} · ${esc(date.zone)}</span>` +
+      `</span>`;
+    if (entry.kind === "plugin") {
+      const name = String(item.shortName || item.name || "MELTDOWN").replace(/^KYROLLL\s+/i, "").toUpperCase();
+      const formats = Array.isArray(item.formats) ? item.formats.join(" + ") : "";
+      const platforms = Array.isArray(item.platforms) ? item.platforms.join(" + ") : "";
+      const meta = [item.model || item.id || "", formats, platforms].filter(Boolean).join(" / ");
+      const released = isReleased(item);
+      const media = released
+        ? `<img src="${esc(item.image)}" alt="${esc(name)} plug-in artwork" width="${esc(item.imageWidth || 1020)}" height="${esc(item.imageHeight || 1254)}" ${index < 2 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`
+        : `<span class="yx-cal-card__sealed" aria-hidden="true">${LOCK_SVG}<b>${esc(item.model || "DROP")}</b></span>`;
+      return `<button class="yx-cal-card yx-cal-card--plugin${released ? "" : " is-pending"}" type="button" data-yx-calendar-plugin="${esc(item.slug || item.id)}" data-yx-calendar-kind="plugin" aria-label="Open ${esc(name)} in Studio Tools">
+        <span class="yx-cal-card__media yx-card__media">
+          ${media}
+        </span>
+        ${dateHTML}
+        <span class="yx-cal-card__body">
+          <span class="yx-cal-card__top">
+            <span class="yx-cal-card__kind">PLUG-IN DROP</span>
+            ${calendarStatusHTML("plugin", item)}
+          </span>
+          <span class="yx-cal-card__name">${esc(name)}</span>
+          <span class="yx-cal-card__meta">${esc(meta)}</span>
+          <span class="yx-cal-card__action">OPEN IN STUDIO TOOLS <span aria-hidden="true">→</span></span>
+        </span>
+      </button>`;
+    }
+    const { name, type } = splitTitle(item);
+    return `<button class="yx-cal-card yx-cal-card--beat${isLocked(item) ? " is-locked" : !isReleased(item) ? " is-pending" : ""}" type="button" data-yx-calendar-beat="${esc(item.id)}" data-yx-calendar-kind="beat" aria-label="Open ${esc(name)} in the player">
+      <span class="yx-cal-card__media yx-card__media">
+        <img src="${esc(item.img)}" alt="${esc(name)} cover art" width="1024" height="1024" ${index < 2 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">
+      </span>
+      ${dateHTML}
+      <span class="yx-cal-card__body">
+        <span class="yx-cal-card__top">
+          <span class="yx-cal-card__kind">BEAT DROP</span>
+          ${calendarStatusHTML("beat", item)}
+        </span>
+        <span class="yx-cal-card__name">${brandHTML(name)}</span>
+        <span class="yx-cal-card__meta">${esc(specsFor(item))} / ${esc(type)}</span>
+        <span class="yx-cal-card__action">OPEN RECORD <span aria-hidden="true">→</span></span>
+      </span>
+    </button>`;
+  }
+
+  function renderCalendarMonth() {
+    if (!calendarGrid) return;
+    calendarEnsureMonth();
+    const { year, month } = state.calendarMonth;
+    const entries = filteredCalendarEntries();
+    const byDay = new Map();
+    entries.forEach((entry) => {
+      const key = calendarKey(entry.at);
+      if (!byDay.has(key)) byDay.set(key, []);
+      byDay.get(key).push(entry);
+    });
+    const todayKey = calendarTodayParts().key;
+    const startDay = new Date(Date.UTC(year, month, 1)).getUTCDay();
+    const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+    const totalCells = Math.ceil((startDay + daysInMonth) / 7) * 7;
+    let html = "";
+    for (let index = 0; index < totalCells; index += 1) {
+      const date = new Date(Date.UTC(year, month, index - startDay + 1));
+      const outside = date.getUTCMonth() !== month;
+      const dayKey = `${date.getUTCFullYear()}-${pad2(date.getUTCMonth() + 1)}-${pad2(date.getUTCDate())}`;
+      const dayEntries = outside ? [] : (byDay.get(dayKey) || []);
+      const classes = ["yx-cal__cell"];
+      if (outside) classes.push("is-outside");
+      if (dayKey === todayKey) classes.push("is-today");
+      if (state.calendarDay === dayKey) classes.push("is-selected");
+      if (dayEntries.length) classes.push("has-drops");
+      const marks = dayEntries
+        .map((entry) => `<span class="yx-cal__mark">${esc(calendarEntryName(entry))}</span>`)
+        .join("");
+      const number = pad2(date.getUTCDate());
+      const body = `<span class="yx-cal__num">${number}</span>` +
+        (marks ? `<span class="yx-cal__marks">${marks}</span>` : "");
+      if (!outside && dayEntries.length) {
+        const names = dayEntries.map(calendarEntryName).join(", ");
+        const countLabel = dayEntries.length === 1 ? "1 DROP" : `${dayEntries.length} DROPS`;
+        html += `<button class="${classes.join(" ")}" type="button" data-yx-calendar-day="${dayKey}" ` +
+          `aria-label="${esc(calendarDayLabel(dayKey))} — ${esc(countLabel)}: ${esc(names)}"` +
+          `${dayKey === todayKey ? ' aria-current="date"' : ""}>${body}</button>`;
+      } else {
+        html += `<span class="${classes.join(" ")}"${dayKey === todayKey ? ' aria-current="date"' : ""} ` +
+          `${outside ? 'aria-hidden="true"' : ""}>${body}</span>`;
+      }
+    }
+    calendarGrid.innerHTML = html;
+    if (calendarMonthLabel) calendarMonthLabel.textContent = `${CAL_MONTHS[month]} ${year}`;
+  }
+
+  function renderCalendarDay() {
+    if (!calendarList || !state.calendarDay) return;
+    const entries = filteredCalendarEntries()
+      .filter((entry) => calendarKey(entry.at) === state.calendarDay)
+      .sort((a, b) => a.at - b.at);
+    if (calendarDayTitle) calendarDayTitle.textContent = calendarDayLabel(state.calendarDay);
+    calendarList.innerHTML = entries.length
+      ? entries.map(calendarCardHTML).join("")
+      : '<p class="yx-calendar-list__empty">NO DROPS IN THIS FILTER ON THIS DAY.</p>';
+    watchCovers(calendarList);
+  }
+
+  function renderCalendar() {
+    if (!calendarGrid) return;
+    const entries = filteredCalendarEntries();
+    calendarFilters.forEach((button) => {
+      const active = button.getAttribute("data-yx-calendar-filter") === state.calendarFilter;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    if (calendarCount) calendarCount.textContent = String(entries.length).padStart(2, "0");
+    renderCalendarMonth();
+    if (state.calendarDay) renderCalendarDay();
+  }
+
+  function openCalendarDay(dayKey) {
+    if (!calendarDayPanel || !dayKey) return;
+    state.calendarDay = dayKey;
+    window.clearTimeout(state.calendarDayTimer);
+    renderCalendarMonth();
+    renderCalendarDay();
+    calendarDayPanel.hidden = false;
+    calendarDayPanel.inert = false;
+    if (calendarMonthView) {
+      calendarMonthView.inert = true;
+      calendarMonthView.setAttribute("aria-hidden", "true");
+    }
+    if (calendarStage) {
+      if (reduced.matches) calendarStage.classList.add("is-day");
+      else {
+        void calendarDayPanel.offsetWidth;
+        calendarStage.classList.add("is-day");
+      }
+    }
+    const back = calendarDayPanel.querySelector("[data-yx-calendar-back]");
+    if (back) {
+      try { back.focus({ preventScroll: true }); } catch (error) { /* ignore */ }
+    }
+  }
+
+  function closeCalendarDay() {
+    if (!state.calendarDay) return;
+    const previousKey = state.calendarDay;
+    state.calendarDay = null;
+    if (calendarStage) calendarStage.classList.remove("is-day");
+    if (calendarMonthView) {
+      calendarMonthView.inert = false;
+      calendarMonthView.removeAttribute("aria-hidden");
+    }
+    renderCalendarMonth();
+    const finish = () => {
+      if (state.calendarDay || !calendarDayPanel) return;
+      calendarDayPanel.hidden = true;
+    };
+    const restore = calendarGrid
+      ? calendarGrid.querySelector(`[data-yx-calendar-day="${CSS.escape(previousKey)}"]`)
+      : null;
+    if (reduced.matches) finish();
+    else {
+      window.clearTimeout(state.calendarDayTimer);
+      state.calendarDayTimer = window.setTimeout(finish, 340);
+    }
+    if (restore) {
+      try { restore.focus({ preventScroll: true }); } catch (error) { /* ignore */ }
+    }
+  }
+
+  function shiftCalendarMonth(delta) {
+    calendarEnsureMonth();
+    const next = new Date(Date.UTC(state.calendarMonth.year, state.calendarMonth.month + delta, 1));
+    state.calendarMonth = { year: next.getUTCFullYear(), month: next.getUTCMonth() };
+    renderCalendarMonth();
+  }
+
+  function showCalendarToday() {
+    const today = calendarTodayParts();
+    state.calendarMonth = { year: today.year, month: today.month };
+    renderCalendarMonth();
   }
 
   /* ------------------------------------------------------------ focus view */
@@ -325,7 +656,7 @@
        before the new package rows are built. */
     clearPackGates();
     if (focusKicker) focusKicker.textContent = "FOCUSED SELECTION";
-    if (focusBack) focusBack.textContent = "ALL BEATS";
+    if (focusBack) focusBack.textContent = state.focusView === "calendar" ? "BACK TO CALENDAR" : "ALL BEATS";
     if (collector) collector.hidden = true;
 
     let status = "";
@@ -417,7 +748,9 @@
   function cardMedia(id, kind) {
     const scope = gridFor(kind);
     if (!scope) return null;
-    const selector = kind === "art" ? "data-yx-art" : "data-yx-beat";
+    const selector = kind === "art"
+      ? "data-yx-art"
+      : state.focusView === "calendar" ? "data-yx-calendar-beat" : "data-yx-beat";
     const card = scope.querySelector(`[${selector}="${CSS.escape(id)}"]`);
     const media = card && card.querySelector(".yx-card__media");
     return media ? { card, media, rect: media.getBoundingClientRect() } : null;
@@ -445,6 +778,7 @@
   }
 
   function showFocus(item, kind) {
+    state.focusView = kind === "art" ? "art" : (state.view === "calendar" ? "calendar" : "beats");
     const from = cardMedia(item.id, kind);
     const seq = ++state.zoomSeq;
     state.kind = kind;
@@ -485,6 +819,32 @@
     });
   }
 
+  /* A plug-in drop routes to the unified STUDIO TOOLS catalog where kyrolll
+     MELTDOWN lives. The shared MANAGER plaque (#studio-builds) stays closed on
+     entry — only the MELTDOWN CTA opens it — and the view entry resets it. */
+  function routeToPluginDrop(id, push) {
+    const drop = PLUGIN_DROP;
+    const keys = drop
+      ? [drop.slug, drop.id, drop.model].map((value) => String(value || "").trim().toLowerCase()).filter(Boolean)
+      : [];
+    if (!drop || !keys.includes(String(id || "").trim().toLowerCase())) return false;
+    if (state.view !== "tools") setView("tools", push === true, false);
+    if (push === true) {
+      /* setView pushed the canonical ?view=tools entry; the focus parameter is
+         already gone. */
+    } else {
+      const url = new URL(location.href);
+      url.searchParams.delete("focus");
+      url.searchParams.set("view", "tools");
+      history.replaceState({ view: "tools" }, "", url.pathname + url.search);
+    }
+    const dropCard = document.querySelector("[data-meltdown-card]");
+    if (dropCard && typeof dropCard.scrollIntoView === "function") {
+      dropCard.scrollIntoView({ block: "center", behavior: reduced.matches ? "auto" : "smooth" });
+    }
+    return true;
+  }
+
   function openItem(id, push) {
     /* Resolve through the shared helper so an old handle still lands on the
        record: GREEN FLESH shipped as `?focus=steam`, and that value lives on as
@@ -496,27 +856,26 @@
     if (!beat) {
       /* A plug-in drop's calendar link uses the same ?focus=<slug> shape.
          Route it to the unified TOOLS catalog where kyrolll MELTDOWN lives. */
-      const drop = window.KYROlll_PLUGIN_DROP || null;
-      const keys = drop
-        ? [drop.slug, drop.id, drop.model].map((value) => String(value || "").trim().toLowerCase()).filter(Boolean)
-        : [];
-      if (drop && keys.includes(String(id || "").trim().toLowerCase())) {
-        if (state.view !== "tools") setView("tools", false, false);
-        const url = new URL(location.href);
-        url.searchParams.delete("focus");
-        url.searchParams.set("view", "tools");
-        history.replaceState({ view: "tools" }, "", url.pathname + url.search);
-      }
+      routeToPluginDrop(id, push);
       return;
     }
     if (state.beat && state.beat.id === beat.id) return;
-    if (state.view !== "beats") setView("beats", false, false);
+    if (state.view !== "beats" && state.view !== "calendar") setView("beats", false, false);
     if (push) {
+      const fromCalendar = state.view === "calendar";
       const url = new URL(location.href);
-      url.searchParams.delete("view");
       url.searchParams.delete("artwork");
+      if (fromCalendar) {
+        url.searchParams.set("view", "calendar");
+      } else {
+        url.searchParams.delete("view");
+      }
       url.searchParams.set("focus", beat.slug || beat.id);
-      history.pushState({ focus: beat.slug || beat.id, view: "beat" }, "", url.pathname + url.search);
+      history.pushState(
+        { focus: beat.slug || beat.id, view: fromCalendar ? "calendar" : "beat" },
+        "",
+        url.pathname + url.search,
+      );
       state.legacyRoute = false;
     }
     showFocus(beat, "beat");
@@ -620,6 +979,7 @@
         focusArtFrame.style.transform = "";
       }
       if (target && target.card) target.card.focus({ preventScroll: true });
+      state.focusView = null;
     };
 
     if (!canFly) {
@@ -663,6 +1023,7 @@
 
   const normalizeView = (kind) => {
     if (kind === "tools") return "tools";
+    if (kind === "calendar" || kind === "schedule" || kind === "drops") return "calendar";
     /* The retired PLUGIN DROP route is kept only as an alias to TOOLS: the
        plug-ins live in one unified studio catalog. */
     if (kind === "releases" || kind === "release" || kind === "plugin-drop") return "tools";
@@ -676,6 +1037,7 @@
     state.view = next;
     document.documentElement.classList.toggle("view-artwork", next === "art");
     document.documentElement.classList.toggle("view-tools", next === "tools");
+    document.documentElement.classList.toggle("view-calendar", next === "calendar");
     if (home) {
       home.hidden = next !== "beats";
       home.inert = next !== "beats";
@@ -687,6 +1049,10 @@
     if (toolsView) {
       toolsView.hidden = next !== "tools";
       toolsView.inert = next !== "tools";
+    }
+    if (calendarView) {
+      calendarView.hidden = next !== "calendar";
+      calendarView.inert = next !== "calendar";
     }
     navLinks.forEach((link) => {
       const active = normalizeView(link.getAttribute("data-yx-view")) === next;
@@ -701,6 +1067,10 @@
         url.searchParams.delete("focus");
       } else if (next === "tools") {
         url.searchParams.set("view", "tools");
+        url.searchParams.delete("artwork");
+        url.searchParams.delete("focus");
+      } else if (next === "calendar") {
+        url.searchParams.set("view", "calendar");
         url.searchParams.delete("artwork");
         url.searchParams.delete("focus");
       } else {
@@ -738,6 +1108,19 @@
         url.searchParams.set("view", "tools");
         history.replaceState({ view: "tools" }, "", url.pathname + url.search);
       }
+      return;
+    }
+    const wantsCalendar = rawView === "calendar" || rawView === "schedule" || rawView === "drops";
+    if (wantsCalendar) {
+      if (state.view !== "calendar") setView("calendar", false, false);
+      if (rawView !== "calendar") {
+        const url = new URL(location.href);
+        url.searchParams.set("view", "calendar");
+        history.replaceState({ view: "calendar" }, "", url.pathname + url.search);
+      }
+      const calendarId = query.get("focus");
+      if (calendarId) openItem(calendarId, false);
+      else if (state.beat) closeFocus(false);
       return;
     }
     if (state.view !== "beats") setView("beats", false, false);
@@ -855,7 +1238,9 @@
     state.releaseTimeout = 0;
     if (!HELPERS.isReleased) return;
     const pending = newest.filter((beat) => !isReleased(beat));
-    if (!pending.length) return;
+    const pendingItems = pending.slice();
+    if (PLUGIN_DROP && !isReleased(PLUGIN_DROP)) pendingItems.push(PLUGIN_DROP);
+    if (!pendingItems.length) return;
     const pendingIds = new Set(pending.map((beat) => beat.id));
     const tick = () => {
       /* `renderGrid()` re-arms this watch, which calls `tick()` again; while a
@@ -864,6 +1249,7 @@
          recurse instead of switching the record. */
       if (state.releaseBusy) return;
       let due = false;
+      let calendarDue = false;
       grid.querySelectorAll("[data-countdown]").forEach((node) => {
         const beat = HELPERS.beatById && HELPERS.beatById(node.getAttribute("data-countdown"));
         if (!beat) return;
@@ -875,7 +1261,18 @@
         if (isReleased(state.beat)) due = true;
         else focusCount.textContent = countdown(state.beat);
       }
-      if (due) {
+      if (calendarView) {
+        calendarView.querySelectorAll("[data-calendar-countdown]").forEach((node) => {
+          const isPlugin = node.hasAttribute("data-calendar-plugin");
+          const item = isPlugin
+            ? PLUGIN_DROP
+            : HELPERS.beatById && HELPERS.beatById(node.getAttribute("data-calendar-countdown"));
+          if (!item) return;
+          if (isReleased(item)) { calendarDue = true; return; }
+          node.textContent = countdown(item);
+        });
+      }
+      if (due || calendarDue) {
         /* A drop landing is not a reason to tear a live gate down: the sheet
            and its signature pad are mid-flow, so the repaint waits for the
            gate to close rather than rebuilding the record underneath it. */
@@ -888,8 +1285,11 @@
         const autoBeat = newlyReleased.find((beat) => beat.autoOpenOnRelease);
         state.releaseBusy = true;
         try {
-          renderGrid();
-          if (state.beat) renderFocus(state.beat, true);
+          if (due) {
+            renderGrid();
+            if (state.beat) renderFocus(state.beat, true);
+          }
+          renderCalendar();
           if (autoBeat && state.view === "beats" && !state.art
               && !document.documentElement.classList.contains("gate-open")) {
             openItem(autoBeat.id, true);
@@ -904,13 +1304,14 @@
        on the earliest release itself, so the claim control is live on the
        instant the clock reaches zero rather than up to a second later. */
     state.releaseTimer = window.setInterval(tick, 1000);
-    const waits = pending.map((beat) => (HELPERS.msUntilRelease ? HELPERS.msUntilRelease(beat) : 0));
+    const waits = pendingItems.map((item) => (HELPERS.msUntilRelease ? HELPERS.msUntilRelease(item) : 0));
     state.releaseTimeout = window.setTimeout(tick, Math.max(0, Math.min.apply(null, waits)) + 50);
   }
 
   function repaintClaims() {
     if (document.documentElement.classList.contains("gate-open")) return;
     renderGrid();
+    renderCalendar();
     if (state.beat) renderFocus(state.beat, true);
   }
 
@@ -932,6 +1333,35 @@
       openArtwork(card.getAttribute("data-yx-art"), true);
     });
   }
+
+  if (calendarView) {
+    calendarView.addEventListener("click", (event) => {
+      const pluginCard = event.target.closest("[data-yx-calendar-plugin]");
+      if (pluginCard) {
+        routeToPluginDrop(pluginCard.getAttribute("data-yx-calendar-plugin"), true);
+        return;
+      }
+      const beatCard = event.target.closest("[data-yx-calendar-beat]");
+      if (beatCard) {
+        openItem(beatCard.getAttribute("data-yx-calendar-beat"), true);
+        return;
+      }
+      if (event.target.closest("[data-yx-calendar-prev]")) { shiftCalendarMonth(-1); return; }
+      if (event.target.closest("[data-yx-calendar-next]")) { shiftCalendarMonth(1); return; }
+      if (event.target.closest("[data-yx-calendar-today]")) { showCalendarToday(); return; }
+      if (event.target.closest("[data-yx-calendar-back]")) { closeCalendarDay(); return; }
+      const dayCell = event.target.closest("[data-yx-calendar-day]");
+      if (dayCell) openCalendarDay(dayCell.getAttribute("data-yx-calendar-day"));
+    });
+  }
+
+  calendarFilters.forEach((button) => {
+    button.addEventListener("click", () => {
+      const next = String(button.getAttribute("data-yx-calendar-filter") || "all").toLowerCase();
+      state.calendarFilter = (next === "beats" || next === "plugins") ? next : "all";
+      renderCalendar();
+    });
+  });
 
   navLinks.forEach((link) => {
     link.addEventListener("click", (event) => {
@@ -1022,6 +1452,7 @@
       const beat = state.beat;
       const sameRecord = !!beat && (!detail.beatId || beat.id === detail.beatId);
       renderGrid();
+      renderCalendar();
       if (!sameRecord) return;
       if (detail.claimCompleted) { closeFocus(true); return; }
       if (isLocked(beat)) renderFocus(beat, true);
@@ -1068,6 +1499,7 @@
 
   renderGrid();
   renderArtGrid();
+  renderCalendar();
 
   /* The legacy ?beat= route is folded into the current focus view. The URL is
      replaced in place with the canonical ?focus=<slug>, or / when the value
@@ -1095,11 +1527,18 @@
   const startInArt = !state.legacyRoute && (params.get("view") === "artwork" || params.has("artwork"));
   const rawStartView = state.legacyRoute ? null : params.get("view");
   const startInTools = !state.legacyRoute && !startInArt && (rawStartView === "tools" || rawStartView === "releases" || rawStartView === "release" || rawStartView === "plugin-drop");
-  setView(startInArt ? "art" : startInTools ? "tools" : "beats", false, false);
+  const startInCalendar = !state.legacyRoute && !startInArt && !startInTools
+    && (rawStartView === "calendar" || rawStartView === "schedule" || rawStartView === "drops");
+  setView(startInArt ? "art" : startInTools ? "tools" : startInCalendar ? "calendar" : "beats", false, false);
   if (startInTools && rawStartView !== "tools") {
     const url = new URL(location.href);
     url.searchParams.set("view", "tools");
     history.replaceState({ view: "tools" }, "", url.pathname + url.search);
+  }
+  if (startInCalendar && rawStartView !== "calendar") {
+    const url = new URL(location.href);
+    url.searchParams.set("view", "calendar");
+    history.replaceState({ view: "calendar" }, "", url.pathname + url.search);
   }
   if (state.legacyRoute) {
     if (legacyBeat) openItem(legacyBeat.slug || legacyBeat.id, false);

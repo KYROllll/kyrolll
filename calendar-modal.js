@@ -1,14 +1,14 @@
 /* kyrolll — the always-available calendar subscription modal.
    -------------------------------------------------------------------------
-   The CALENDAR button in the header opens this dark-glass sheet on click,
-   from any view and on every storefront page. It never opens on page load,
-   on a hash, or on entering TOOLS: only an explicit press on a
-   `[data-calendar-open]` control opens it.
+   The SUBSCRIBE TO CALENDAR button in the calendar view opens this
+   dark-glass sheet on click. It never opens on page load, on a hash, or on
+   entering TOOLS: only an explicit press on a `[data-calendar-open]`
+   control opens it.
 
    The modal reuses the same feed helpers as the beat focus sheet and the
    MELTDOWN release pass (catalog.js): the Apple / iOS / macOS webcal link,
    the Google Calendar add-by-URL helper, a one-tap COPY URL control, one
-   concise auto-refresh line and the compact live-sync pulse. It records
+   concise auto-refresh line and the animated setup guide. It records
    anonymous interaction analytics only — there is no email field and no
    subscriber write here. */
 (function () {
@@ -39,8 +39,8 @@
     if (api && typeof api.track === "function") api.track(event, details);
   }
 
-  /* Prefer the shared catalog helpers so the header modal, the beat focus
-     sheet and the plugin-drop pass all point at the exact same feed. The
+  /* Prefer the shared catalog helpers so the calendar view modal, the beat
+     focus sheet and the plugin-drop pass all point at the exact same feed. The
      fallback keeps the modal functional on a page loaded without catalog.js. */
   function calendarSubscription() {
     var helpers = window.KYROlll_HELPERS || {};
@@ -118,7 +118,7 @@
     var sub = calendarSubscription();
     var info = generalMeta();
     trackEvent("modal_open", {
-      surface: "header calendar",
+      surface: "calendar view",
       category: "app_and_drops",
       itemSlug: "calendar",
       itemName: "kyrolll calendar",
@@ -181,7 +181,7 @@
     if (!trigger) return;
     event.preventDefault();
     trackEvent("button_click", {
-      surface: "header calendar",
+      surface: "calendar view",
       category: "app_and_drops",
       itemSlug: "calendar",
       itemName: "kyrolll calendar",
@@ -196,7 +196,7 @@
     var sub = calendarSubscription();
     var method = link.getAttribute("data-calendar-link") === "google" ? "google" : "apple";
     trackEvent("ics_download", {
-      surface: "header calendar",
+      surface: "calendar view",
       category: "app_and_drops",
       itemSlug: "calendar",
       itemName: "kyrolll calendar",

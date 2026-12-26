@@ -119,6 +119,14 @@
     tools();
   }
 
+  function calendar() {
+    set({
+      title: `CALENDAR — BEAT & PLUG-IN DROP SCHEDULE | ${SITE}`,
+      description: `THE ${SITE} DROP CALENDAR — SCHEDULED BEAT RELEASES AND PLUG-IN DROPS ON ONE TIMELINE, WITH SUBSCRIPTION TO APPLE, GOOGLE OR ANY ICS CALENDAR.`,
+      canonical: "/?view=calendar",
+    });
+  }
+
   function artworkView() {
     set({
       title: `ARTWORK — ORIGINAL HAND-DRAWN COVERS | ${SITE}`,
@@ -152,6 +160,7 @@
     beat: beatPage,
     tools,
     releases,
+    calendar,
     artwork,
     artworkView,
     notFound,
