@@ -92,6 +92,32 @@ test("the calendar schedule mirrors catalog.js and includes MELTDOWN locked for 
   }
 });
 
+test("MASK is scheduled in the feed for 2026-12-29 21:00 Asia/Jerusalem", () => {
+  const mask = CALENDAR_DROPS.find((drop) => drop.slug === "mask");
+  assert.ok(mask, "MASK is in the feed schedule");
+  assert.equal(mask.kind, "beat");
+  assert.equal(mask.channel, "beats");
+  assert.equal(mask.title, "[FREE 100%] BEAT 13 - MASK");
+  assert.equal(mask.shortTitle, "MASK");
+  assert.equal(mask.releaseAt, "2026-12-29T21:00:00+02:00");
+  assert.equal(mask.timezone, CALENDAR_TIMEZONE);
+  assert.equal(mask.bpm, 126);
+  assert.equal(mask.key, "G");
+  assert.equal(eventUid(mask), "kyrolll-mask@kyrolll.store");
+  assert.equal(eventSequence(mask), 1);
+  const feed = parseFeed(buildCalendar({ channel: "all", now: Date.UTC(2026, 11, 25) }));
+  const event = feed.events.find((item) => feed.property(item, "UID") === "kyrolll-mask@kyrolll.store");
+  assert.ok(event, "MASK has its own event");
+  assert.equal(feed.property(event, "DTSTART"), "20261229T190000Z", "21:00 Israel time is 19:00Z in December");
+  assert.equal(feed.property(event, "DTEND"), "20261229T193000Z");
+  assert.equal(feed.property(event, "SEQUENCE"), "1");
+  assert.equal(feed.property(event, "URL"), "https://www.kyrolll.store/?focus=mask");
+  assert.match(feed.property(event, "SUMMARY"), /BEAT 13 - MASK/);
+  assert.match(feed.property(event, "DESCRIPTION"), /126 BPM \/ G/);
+  assert.match(feed.property(event, "DESCRIPTION"), /2026-12-29 21:00 ASIA\/JERUSALEM/);
+  assert.deepEqual(event.filter((line) => line.startsWith("TRIGGER:")).map((line) => line.slice(8)), ["-P1D", "-PT15M"]);
+});
+
 test("UIDs are deterministic per drop slug and survive schedule and metadata changes", () => {
   const base = { slug: "the-flow", kind: "beat", channel: "beats", title: "THE FLOW", releaseAt: "2026-10-19T23:00:00+03:00", timezone: CALENDAR_TIMEZONE, sequence: 1 };
   const changed = { ...base, title: "THE FLOW (UPDATED)", releaseAt: "2026-10-20T23:00:00+03:00", sequence: 2 };
@@ -142,7 +168,7 @@ test("channel filtering serves all, beats or plugins", () => {
   const all = calendarDropsFor("all");
   const beats = calendarDropsFor("beats");
   const plugins = calendarDropsFor("plugins");
-  assert.equal(beats.length, 11, "eleven scheduled beats");
+  assert.equal(beats.length, 12, "twelve scheduled beats");
   assert.equal(plugins.length, 1, "one scheduled plug-in drop");
   assert.equal(all.length, beats.length + plugins.length);
   assert.equal(plugins[0].slug, "meltdown");
@@ -153,7 +179,7 @@ test("channel filtering serves all, beats or plugins", () => {
   assert.equal(pluginFeed.events.length, 1);
   assert.equal(pluginFeed.property(pluginFeed.events[0], "UID"), "kyrolll-meltdown@kyrolll.store");
   const beatFeed = parseFeed(buildCalendar({ channel: "beats", now: 0 }));
-  assert.equal(beatFeed.events.length, 11);
+  assert.equal(beatFeed.events.length, 12);
   assert.equal(beatFeed.events.some((event) => beatFeed.property(event, "UID") === "kyrolll-meltdown@kyrolll.store"), false);
 });
 

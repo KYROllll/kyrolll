@@ -164,6 +164,18 @@ export const CALENDAR_DROPS = [
     releaseAt: "2026-12-25T00:00:00",
     timezone: CALENDAR_TIMEZONE,
     sequence: 1
+  },
+  {
+    slug: "mask",
+    kind: "beat",
+    channel: "beats",
+    title: "[FREE 100%] BEAT 13 - MASK",
+    shortTitle: "MASK",
+    releaseAt: "2026-12-29T21:00:00+02:00",
+    timezone: CALENDAR_TIMEZONE,
+    bpm: 126,
+    key: "G",
+    sequence: 1
   }
 ];
 

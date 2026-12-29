@@ -2751,6 +2751,7 @@ html.vinyl-dragging * {
   letter-spacing: .16em;
   animation: yxCalendarSyncDrop 4.8s cubic-bezier(.22, .61, .36, 1) infinite;
 }
+.yx-calendar-sync__drop--mask { animation-name: yxCalendarSyncDropC; }
 .yx-calendar-sync__drop--meltdown { animation-name: yxCalendarSyncDropB; }
 @keyframes yxCalendarStep {
   0%, 20% {
@@ -2781,6 +2782,11 @@ html.vinyl-dragging * {
   0%, 36% { opacity: .35; transform: translateY(2px); }
   48%, 84% { opacity: 1; transform: translateY(0); }
   96%, 100% { opacity: .35; transform: translateY(2px); }
+}
+@keyframes yxCalendarSyncDropC {
+  0%, 24% { opacity: .35; transform: translateY(2px); }
+  34%, 78% { opacity: 1; transform: translateY(0); }
+  92%, 100% { opacity: .35; transform: translateY(2px); }
 }
 .motion-paused .yx-calendar-sync__rail-dot,
 .motion-paused .yx-calendar-sync__pulse,
