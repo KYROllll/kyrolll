@@ -656,12 +656,85 @@
     const sync = typeof HELPERS.calendarSyncMarkup === "function" ? HELPERS.calendarSyncMarkup(sub.feed) : "";
     return `<button class="yx-calendar-btn" type="button" data-yx-calendar="${esc(beat.id)}" aria-expanded="false" aria-controls="yx-calendar-sub">ADD TO CALENDAR</button>
         <div class="yx-calendar-sub" id="yx-calendar-sub" data-yx-calendar-sub hidden>
-          <a class="yx-calendar-sub__link" href="${esc(sub.webcal)}" data-yx-calendar-apple>APPLE / IOS / MACOS</a>
-          <a class="yx-calendar-sub__link" href="${esc(sub.google)}" target="_blank" rel="noopener noreferrer" data-yx-calendar-google>GOOGLE CALENDAR</a>
-          <button class="yx-calendar-sub__link yx-calendar-sub__copy" type="button" data-calendar-copy="${esc(sub.feed)}">COPY URL</button>
-          ${sync}
-          <p class="yx-calendar-sub__note">${esc(sub.note)}</p>
+          <div class="yx-calendar-sub__panel">
+            <a class="yx-calendar-sub__link" href="${esc(sub.webcal)}" data-yx-calendar-apple>APPLE / IOS / MACOS</a>
+            <a class="yx-calendar-sub__link" href="${esc(sub.google)}" target="_blank" rel="noopener noreferrer" data-yx-calendar-google>GOOGLE CALENDAR</a>
+            <button class="yx-calendar-sub__link yx-calendar-sub__copy" type="button" data-calendar-copy="${esc(sub.feed)}">COPY URL</button>
+            ${sync}
+            <p class="yx-calendar-sub__note">${esc(sub.note)}</p>
+          </div>
         </div>`;
+  }
+
+  /* The chooser opens with a measured height transition instead of swapping
+     display none/block: the panel grows gradually, its copy follows on opacity
+     and a small translate, and closing waits for the height transition before
+     `hidden` returns so there is no snap or scroll jump in the focused sheet. */
+  const CAL_SUB_FALLBACK_MS = 520;
+  function setCalendarSub(panel, open) {
+    if (!panel) return;
+    window.clearTimeout(panel.__calendarTimer);
+    panel.__calendarTimer = 0;
+    if (panel.__calendarEnd) {
+      panel.removeEventListener("transitionend", panel.__calendarEnd);
+      panel.__calendarEnd = null;
+    }
+    const finish = () => {
+      if (open) {
+        if (panel.classList.contains("is-open")) panel.style.height = "auto";
+        return;
+      }
+      if (!panel.classList.contains("is-open")) {
+        panel.hidden = true;
+        panel.style.height = "";
+      }
+    };
+    if (open) {
+      panel.hidden = false;
+      panel.inert = false;
+      if (reduced.matches) {
+        panel.classList.add("is-open");
+        panel.style.height = "auto";
+        return;
+      }
+      const current = panel.getBoundingClientRect().height;
+      panel.classList.remove("is-open");
+      panel.style.height = current + "px";
+      void panel.offsetHeight;
+      panel.classList.add("is-open");
+      panel.style.height = panel.scrollHeight + "px";
+    } else {
+      if (panel.hidden) return;
+      panel.inert = true;
+      if (reduced.matches) {
+        panel.classList.remove("is-open");
+        panel.style.height = "";
+        panel.hidden = true;
+        return;
+      }
+      const current = panel.getBoundingClientRect().height || panel.scrollHeight;
+      panel.classList.remove("is-open");
+      panel.style.height = current + "px";
+      void panel.offsetHeight;
+      panel.style.height = "0px";
+    }
+    const onEnd = (event) => {
+      if (event.target !== panel || event.propertyName !== "height") return;
+      cleanup();
+      finish();
+    };
+    const cleanup = () => {
+      panel.removeEventListener("transitionend", onEnd);
+      if (panel.__calendarEnd === onEnd) panel.__calendarEnd = null;
+      window.clearTimeout(panel.__calendarTimer);
+      panel.__calendarTimer = 0;
+    };
+    panel.__calendarEnd = onEnd;
+    panel.addEventListener("transitionend", onEnd);
+    panel.__calendarTimer = window.setTimeout(() => {
+      cleanup();
+      finish();
+    }, CAL_SUB_FALLBACK_MS);
   }
 
   function trackCalendarPick(beat, method, sub) {
@@ -1454,8 +1527,8 @@
       if (!state.beat) return;
       const panel = focusPacks.querySelector("[data-yx-calendar-sub]");
       if (!panel) return;
-      const open = panel.hidden;
-      panel.hidden = !open;
+      const open = !panel.classList.contains("is-open");
+      setCalendarSub(panel, open);
       calendar.setAttribute("aria-expanded", open ? "true" : "false");
       trackEvent("button_click", {
         surface: "beat focus",

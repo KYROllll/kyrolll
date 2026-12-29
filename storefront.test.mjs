@@ -131,6 +131,7 @@ test('the home is a solid black compact grid with the category menu', async () =
       first: cards[0].innerText.replace(/\n/g, ' | '),
       count: document.querySelector('[data-yx-count]').textContent,
       filters: [...document.querySelectorAll('.yx-filter')].map((node) => node.textContent.trim()),
+      filterBars: document.querySelectorAll('.yx-filters').length,
       types: Object.fromEntries(['not-a-follower', 'mask', 'cochise-type-beat', 'no-cap'].map((id) => {
         const type = document.querySelector(`[data-yx-beat="${id}"] .yx-card__type`);
         return [id, type ? type.textContent.trim() : null];
@@ -178,7 +179,8 @@ test('the home is a solid black compact grid with the category menu', async () =
   assert.equal(home.bg, 'rgb(0, 0, 0)', 'the page sits on solid pitch black');
   assert.match(home.first, /^14 \| NOT A FOLLOWER\. \| 140 BPM \/ C \| DROPPING SOON/, 'MELTDOWN is not a beat card; NOT A FOLLOWER. leads the beat grid');
   assert.doesNotMatch(home.first, /BEAT 14/, 'the redundant BEAT 14 subtitle is gone from the card');
-  assert.deepEqual(home.filters, ['BPM', 'PREVIEW'], 'the TAG filter pill is gone from the beats toolbar');
+  assert.deepEqual(home.filters, [], 'the BPM, TAG and PREVIEW filter pills are gone from the beats toolbar');
+  assert.equal(home.filterBars, 0, 'the beats header keeps no filter toolbar');
   assert.equal(home.types['not-a-follower'], null, 'NOT A FOLLOWER. omits the redundant BEAT 14 subtitle line');
   assert.equal(home.types.mask, null, 'MASK omits the redundant BEAT 13 subtitle line');
   assert.equal(home.types['cochise-type-beat'], 'COCHISE TYPE BEAT', 'SORY keeps its legacy rapper type-beat subtitle');
@@ -627,24 +629,32 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
 
   const step = page.locator('.app-gate__sheet .yx-calendar-sync__step').first();
   await step.hover();
-  await page.waitForTimeout(120);
+  await page.waitForTimeout(450);
   const stepHover = await step.evaluate((node) => {
     const style = getComputedStyle(node);
     const title = node.querySelector('.yx-calendar-sync__step-title');
     const copy = node.querySelector('.yx-calendar-sync__step-copy');
     return {
       background: style.backgroundColor,
+      border: style.borderTopColor,
+      transitionProperty: style.transitionProperty,
+      transitionDuration: style.transitionDuration,
       animation: style.animationName,
       opacity: style.opacity,
       title: getComputedStyle(title).color,
       copy: getComputedStyle(copy).color,
     };
   });
-  assert.equal(stepHover.background, 'rgb(255, 255, 255)', 'a setup step highlights white on hover');
+  assert.equal(stepHover.background, 'rgba(255, 255, 255, 0.08)', 'a setup step lifts with a restrained white tint on hover');
+  assert.equal(stepHover.border, 'rgba(255, 255, 255, 0.4)', 'the hover border is a soft white tint, not a harsh plate');
+  assert.match(stepHover.transitionProperty, /background-color/, 'the step highlight fades its background smoothly');
+  assert.match(stepHover.transitionProperty, /border-color/, 'the step highlight fades its border smoothly');
+  assert.match(stepHover.transitionProperty, /opacity/, 'the step highlight fades its opacity smoothly');
+  assert.notEqual(stepHover.transitionDuration, '0s', 'the setup-step hover transition is animated');
   assert.equal(stepHover.animation, 'none', 'a hovered step drops the dimmed walkthrough animation');
   assert.equal(stepHover.opacity, '1', 'a hovered step stays fully visible');
-  assert.equal(stepHover.title, 'rgb(5, 5, 5)', 'a hovered step title flips to dark ink');
-  assert.equal(stepHover.copy, 'rgb(34, 34, 34)', 'a hovered step copy flips to dark ink');
+  assert.equal(stepHover.title, 'rgb(255, 255, 255)', 'a hovered step title stays white');
+  assert.equal(stepHover.copy, 'rgb(214, 214, 214)', 'a hovered step copy brightens without inverting to dark ink');
 
   await page.locator('[data-calendar-cancel]').focus();
   await page.keyboard.press('Shift+Tab');
@@ -2031,11 +2041,57 @@ test('a scheduled drop counts down and unlocks in place the second its clock lan
   assert.equal(googleSub.target, '_blank');
   assert.equal(googleSub.label, 'GOOGLE CALENDAR');
   assert.match(subscription.note, /EXTERNAL CALENDARS REFRESH PERIODICALLY/i, 'the one-line refresh note is shown');
+  const chooserBefore = await page.evaluate(() => {
+    const panel = document.querySelector('#yx-focus [data-yx-calendar-sub]');
+    const style = getComputedStyle(panel);
+    const body = document.querySelector('#yx-focus .yx-focus__body');
+    return {
+      transitionProperty: style.transitionProperty,
+      transitionDuration: style.transitionDuration,
+      bodyScroll: body.scrollTop,
+      pageScroll: window.scrollY,
+    };
+  });
+  assert.match(chooserBefore.transitionProperty, /height/, 'the calendar chooser eases its height open');
+  assert.match(chooserBefore.transitionProperty, /opacity/, 'the calendar chooser eases its opacity in');
+  assert.match(chooserBefore.transitionProperty, /transform/, 'the calendar chooser eases its translate in');
+  assert.notEqual(chooserBefore.transitionDuration, '0s', 'the calendar chooser transition is animated');
   await page.locator('#yx-focus [data-yx-calendar]').click();
-  assert.equal(await page.locator('#yx-focus [data-yx-calendar-sub]').isVisible(), true, 'the chooser opens inline');
-  assert.equal(await page.locator('#yx-focus [data-yx-calendar]').getAttribute('aria-expanded'), 'true');
+  await page.waitForFunction(() => {
+    const panel = document.querySelector('#yx-focus [data-yx-calendar-sub]');
+    return panel && !panel.hidden && panel.classList.contains('is-open') && panel.style.height === 'auto';
+  }, null, { timeout: 2000 });
+  const chooserOpen = await page.evaluate(() => {
+    const panel = document.querySelector('#yx-focus [data-yx-calendar-sub]');
+    const style = getComputedStyle(panel);
+    const body = document.querySelector('#yx-focus .yx-focus__body');
+    return {
+      visible: !!panel.getClientRects().length,
+      height: panel.getBoundingClientRect().height,
+      opacity: style.opacity,
+      transform: style.transform,
+      expanded: document.querySelector('#yx-focus [data-yx-calendar]').getAttribute('aria-expanded'),
+      bodyScroll: body.scrollTop,
+      pageScroll: window.scrollY,
+    };
+  });
+  assert.equal(chooserOpen.visible, true, 'the chooser opens inline');
+  assert(chooserOpen.height > 0, 'the chooser opens to its content height');
+  assert.equal(chooserOpen.opacity, '1', 'the opened chooser rests fully opaque');
+  assert.match(chooserOpen.transform, /^(?:none|matrix\(1, 0, 0, 1, 0, 0\))$/, 'the opened chooser rests at its settled translate');
+  assert.equal(chooserOpen.expanded, 'true');
+  assert.equal(chooserOpen.bodyScroll, chooserBefore.bodyScroll, 'opening the chooser causes no scroll jump in the focus sheet');
+  assert.equal(chooserOpen.pageScroll, chooserBefore.pageScroll, 'opening the chooser causes no page scroll jump');
   await page.locator('#yx-focus [data-yx-calendar]').click();
+  assert.equal(await page.locator('#yx-focus [data-yx-calendar]').getAttribute('aria-expanded'), 'false');
+  await page.waitForFunction(() => document.querySelector('#yx-focus [data-yx-calendar-sub]')?.hidden === true, null, { timeout: 2000 });
   assert.equal(await page.locator('#yx-focus [data-yx-calendar-sub]').isVisible(), false, 'a second press closes the chooser');
+  const chooserAfter = await page.evaluate(() => {
+    const body = document.querySelector('#yx-focus .yx-focus__body');
+    return { bodyScroll: body.scrollTop, pageScroll: window.scrollY };
+  });
+  assert.equal(chooserAfter.bodyScroll, chooserBefore.bodyScroll, 'closing the chooser causes no scroll jump in the focus sheet');
+  assert.equal(chooserAfter.pageScroll, chooserBefore.pageScroll, 'closing the chooser causes no page scroll jump');
 
   /* Even a scripted press on the locked control streams nothing: the audio
      element has no source and stays paused. */

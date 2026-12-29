@@ -243,12 +243,84 @@ function beatCalendarHTML(beat) {
   const sync = typeof helpers.calendarSyncMarkup === "function" ? helpers.calendarSyncMarkup(sub.feed) : "";
   return `<button type="button" class="drop-calendar" data-beat-calendar="${attr(beat.id)}" aria-expanded="false" aria-controls="beat-calendar-sub">ADD TO CALENDAR</button>
         <div class="yx-calendar-sub" id="beat-calendar-sub" data-beat-calendar-sub="${attr(beat.id)}" hidden>
-          <a class="yx-calendar-sub__link" href="${attr(sub.webcal)}" data-beat-calendar-apple>APPLE / IOS / MACOS</a>
-          <a class="yx-calendar-sub__link" href="${attr(sub.google)}" target="_blank" rel="noopener noreferrer" data-beat-calendar-google>GOOGLE CALENDAR</a>
-          <button class="yx-calendar-sub__link yx-calendar-sub__copy" type="button" data-calendar-copy="${attr(sub.feed)}">COPY URL</button>
-          ${sync}
-          <p class="yx-calendar-sub__note">${attr(sub.note)}</p>
+          <div class="yx-calendar-sub__panel">
+            <a class="yx-calendar-sub__link" href="${attr(sub.webcal)}" data-beat-calendar-apple>APPLE / IOS / MACOS</a>
+            <a class="yx-calendar-sub__link" href="${attr(sub.google)}" target="_blank" rel="noopener noreferrer" data-beat-calendar-google>GOOGLE CALENDAR</a>
+            <button class="yx-calendar-sub__link yx-calendar-sub__copy" type="button" data-calendar-copy="${attr(sub.feed)}">COPY URL</button>
+            ${sync}
+            <p class="yx-calendar-sub__note">${attr(sub.note)}</p>
+          </div>
         </div>`;
+}
+
+/* Measured height/opacity/translate open and close for the legacy beat card
+   calendar chooser, matching the archive focus sheet. */
+var CAL_SUB_FALLBACK_MS = 520;
+function setBeatCalendarPanel(panel, open) {
+  if (!panel) return;
+  window.clearTimeout(panel.__calendarTimer);
+  panel.__calendarTimer = 0;
+  if (panel.__calendarEnd) {
+    panel.removeEventListener("transitionend", panel.__calendarEnd);
+    panel.__calendarEnd = null;
+  }
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var finish = function () {
+    if (open) {
+      if (panel.classList.contains("is-open")) panel.style.height = "auto";
+      return;
+    }
+    if (!panel.classList.contains("is-open")) {
+      panel.hidden = true;
+      panel.style.height = "";
+    }
+  };
+  if (open) {
+    panel.hidden = false;
+    panel.inert = false;
+    if (reduced) {
+      panel.classList.add("is-open");
+      panel.style.height = "auto";
+      return;
+    }
+    var current = panel.getBoundingClientRect().height;
+    panel.classList.remove("is-open");
+    panel.style.height = current + "px";
+    void panel.offsetHeight;
+    panel.classList.add("is-open");
+    panel.style.height = panel.scrollHeight + "px";
+  } else {
+    if (panel.hidden) return;
+    panel.inert = true;
+    if (reduced) {
+      panel.classList.remove("is-open");
+      panel.style.height = "";
+      panel.hidden = true;
+      return;
+    }
+    var from = panel.getBoundingClientRect().height || panel.scrollHeight;
+    panel.classList.remove("is-open");
+    panel.style.height = from + "px";
+    void panel.offsetHeight;
+    panel.style.height = "0px";
+  }
+  var onEnd = function (event) {
+    if (event.target !== panel || event.propertyName !== "height") return;
+    cleanup();
+    finish();
+  };
+  var cleanup = function () {
+    panel.removeEventListener("transitionend", onEnd);
+    if (panel.__calendarEnd === onEnd) panel.__calendarEnd = null;
+    window.clearTimeout(panel.__calendarTimer);
+    panel.__calendarTimer = 0;
+  };
+  panel.__calendarEnd = onEnd;
+  panel.addEventListener("transitionend", onEnd);
+  panel.__calendarTimer = window.setTimeout(function () {
+    cleanup();
+    finish();
+  }, CAL_SUB_FALLBACK_MS);
 }
 
 function trackBeatCalendarPick(beat, method) {
@@ -642,8 +714,8 @@ document.addEventListener("click", (e) => {
   if (!beat) return;
   const panel = document.getElementById("beat-calendar-sub");
   if (!panel) return;
-  const open = panel.hidden;
-  panel.hidden = !open;
+  const open = !panel.classList.contains("is-open");
+  setBeatCalendarPanel(panel, open);
   calendar.setAttribute("aria-expanded", open ? "true" : "false");
   trackEvent("button_click", {
     surface: "beat card",

@@ -2506,6 +2506,22 @@ html.vinyl-dragging * {
    reminder button with the Apple / iOS / macOS webcal link, the Google
    Calendar helper and the one-line refresh note. */
 .yx-calendar-sub {
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(-6px);
+  pointer-events: none;
+  transition:
+    height .42s cubic-bezier(.22, .61, .36, 1),
+    opacity .28s ease,
+    transform .42s cubic-bezier(.22, .61, .36, 1);
+}
+.yx-calendar-sub.is-open {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+.yx-calendar-sub__panel {
   display: grid;
   gap: 8px;
   margin-top: 10px;
@@ -2636,6 +2652,29 @@ html.vinyl-dragging * {
   background: rgba(255, 255, 255, .02);
   opacity: .5;
   animation: yxCalendarStep 12s linear infinite;
+  transition:
+    opacity .32s ease,
+    border-color .32s ease,
+    background-color .32s ease,
+    color .32s ease;
+}
+.yx-calendar-sync__step-num,
+.yx-calendar-sync__step-title,
+.yx-calendar-sync__step-copy,
+.yx-calendar-sync__step-visual,
+.yx-calendar-sync__feed-card,
+.yx-calendar-sync__info-row,
+.yx-calendar-sync__refresh-old,
+.yx-calendar-sync__refresh-arrow,
+.yx-calendar-sync__refresh-new span,
+.yx-calendar-sync__drop,
+.yx-calendar-sync__pulse,
+.yx-calendar-sync__feed-dot {
+  transition:
+    color .32s ease,
+    border-color .32s ease,
+    background-color .32s ease,
+    box-shadow .32s ease;
 }
 .yx-calendar-sync__step:nth-child(1) { animation-delay: 0s; }
 .yx-calendar-sync__step:nth-child(2) { animation-delay: 3s; }
@@ -2823,84 +2862,100 @@ html.vinyl-dragging * {
     background: rgba(255, 255, 255, .03);
   }
 }
-/* Hovering, focusing or pressing a setup step (or any nested option row) flips
-   it to crisp white with dark ink. The walkthrough animation is dropped while
-   hovered so its dimmed frame cannot override the highlight. */
+/* Hovering, focusing or pressing a setup step (or any nested option row) lifts
+   it with a restrained white tint instead of a harsh white plate. The
+   walkthrough animation is dropped while highlighted so its dimmed frame
+   cannot override the state, and the colour changes ease in gradually. */
 .yx-calendar-sync__step:hover,
+.yx-calendar-sync__step:focus-visible,
 .yx-calendar-sync__step:focus-within,
 .yx-calendar-sync__step:active {
   animation: none;
   opacity: 1;
-  border-color: #ffffff;
-  background: #ffffff;
-  color: #050505;
+  border-color: rgba(255, 255, 255, .4);
+  background: rgba(255, 255, 255, .08);
+  color: #ffffff;
 }
 .yx-calendar-sync__step:hover .yx-calendar-sync__step-num,
+.yx-calendar-sync__step:focus-visible .yx-calendar-sync__step-num,
 .yx-calendar-sync__step:focus-within .yx-calendar-sync__step-num,
 .yx-calendar-sync__step:active .yx-calendar-sync__step-num {
-  border-color: #050505;
-  color: #050505;
-  background: transparent;
+  border-color: rgba(255, 255, 255, .55);
+  color: #ffffff;
+  background: rgba(255, 255, 255, .06);
 }
 .yx-calendar-sync__step:hover .yx-calendar-sync__step-title,
+.yx-calendar-sync__step:focus-visible .yx-calendar-sync__step-title,
 .yx-calendar-sync__step:focus-within .yx-calendar-sync__step-title,
 .yx-calendar-sync__step:active .yx-calendar-sync__step-title {
-  color: #050505;
+  color: #ffffff;
 }
 .yx-calendar-sync__step:hover .yx-calendar-sync__step-copy,
+.yx-calendar-sync__step:focus-visible .yx-calendar-sync__step-copy,
 .yx-calendar-sync__step:focus-within .yx-calendar-sync__step-copy,
 .yx-calendar-sync__step:active .yx-calendar-sync__step-copy {
-  color: #222222;
+  color: #d6d6d6;
 }
 .yx-calendar-sync__step:hover .yx-calendar-sync__step-visual,
+.yx-calendar-sync__step:focus-visible .yx-calendar-sync__step-visual,
 .yx-calendar-sync__step:focus-within .yx-calendar-sync__step-visual,
 .yx-calendar-sync__step:active .yx-calendar-sync__step-visual {
-  color: #050505;
+  color: #e8e8e8;
 }
 .yx-calendar-sync__step:hover .yx-calendar-sync__feed-card,
 .yx-calendar-sync__step:hover .yx-calendar-sync__info-row,
+.yx-calendar-sync__step:focus-visible .yx-calendar-sync__feed-card,
+.yx-calendar-sync__step:focus-visible .yx-calendar-sync__info-row,
 .yx-calendar-sync__step:focus-within .yx-calendar-sync__feed-card,
 .yx-calendar-sync__step:focus-within .yx-calendar-sync__info-row,
 .yx-calendar-sync__step:active .yx-calendar-sync__feed-card,
 .yx-calendar-sync__step:active .yx-calendar-sync__info-row,
 .yx-calendar-sync__step:hover .yx-calendar-sync__refresh-new span,
+.yx-calendar-sync__step:focus-visible .yx-calendar-sync__refresh-new span,
 .yx-calendar-sync__step:focus-within .yx-calendar-sync__refresh-new span,
 .yx-calendar-sync__step:active .yx-calendar-sync__refresh-new span,
 .yx-calendar-sync__step:hover .yx-calendar-sync__drop,
+.yx-calendar-sync__step:focus-visible .yx-calendar-sync__drop,
 .yx-calendar-sync__step:focus-within .yx-calendar-sync__drop,
 .yx-calendar-sync__step:active .yx-calendar-sync__drop {
   animation: none;
-  border-color: #050505;
-  background: transparent;
-  color: #050505;
+  border-color: rgba(255, 255, 255, .32);
+  background: rgba(255, 255, 255, .07);
+  color: #f5f5f5;
 }
 .yx-calendar-sync__step:hover .yx-calendar-sync__feed-card b,
 .yx-calendar-sync__step:hover .yx-calendar-sync__info-row b,
+.yx-calendar-sync__step:focus-visible .yx-calendar-sync__feed-card b,
+.yx-calendar-sync__step:focus-visible .yx-calendar-sync__info-row b,
 .yx-calendar-sync__step:focus-within .yx-calendar-sync__feed-card b,
 .yx-calendar-sync__step:focus-within .yx-calendar-sync__info-row b,
 .yx-calendar-sync__step:active .yx-calendar-sync__feed-card b,
 .yx-calendar-sync__step:active .yx-calendar-sync__info-row b {
-  color: #050505;
+  color: #ffffff;
 }
 .yx-calendar-sync__step:hover .yx-calendar-sync__refresh-old,
+.yx-calendar-sync__step:focus-visible .yx-calendar-sync__refresh-old,
 .yx-calendar-sync__step:focus-within .yx-calendar-sync__refresh-old,
 .yx-calendar-sync__step:active .yx-calendar-sync__refresh-old {
-  color: #555555;
+  color: #a8a8a8;
 }
 .yx-calendar-sync__step:hover .yx-calendar-sync__refresh-arrow,
+.yx-calendar-sync__step:focus-visible .yx-calendar-sync__refresh-arrow,
 .yx-calendar-sync__step:focus-within .yx-calendar-sync__refresh-arrow,
 .yx-calendar-sync__step:active .yx-calendar-sync__refresh-arrow {
-  color: #050505;
+  color: #ffffff;
 }
 .yx-calendar-sync__step:hover .yx-calendar-sync__pulse,
+.yx-calendar-sync__step:focus-visible .yx-calendar-sync__pulse,
 .yx-calendar-sync__step:focus-within .yx-calendar-sync__pulse,
 .yx-calendar-sync__step:active .yx-calendar-sync__pulse,
 .yx-calendar-sync__step:hover .yx-calendar-sync__feed-dot,
+.yx-calendar-sync__step:focus-visible .yx-calendar-sync__feed-dot,
 .yx-calendar-sync__step:focus-within .yx-calendar-sync__feed-dot,
 .yx-calendar-sync__step:active .yx-calendar-sync__feed-dot {
   animation: none;
-  box-shadow: none;
-  background: #050505;
+  box-shadow: 0 0 8px rgba(255, 255, 255, .45);
+  background: #ffffff;
 }
 
 /* The CALENDAR view: one chronological timeline of scheduled beat releases
@@ -6361,33 +6416,6 @@ html { --yx-header-h: 64px; }
   letter-spacing: .22em;
   color: #888888;
   text-transform: uppercase;
-}
-.yx-filters {
-  display: flex;
-  gap: 8px;
-  margin-top: 14px;
-  flex-wrap: wrap;
-}
-.yx-filter {
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, .14);
-  color: #b0b0b0;
-  font-family: inherit;
-  font-size: 9px;
-  letter-spacing: .2em;
-  padding: 6px 10px;
-  cursor: pointer;
-  text-transform: uppercase;
-  transition: border-color .15s ease, color .15s ease, background .15s ease;
-}
-.yx-filter:hover {
-  border-color: rgba(255, 255, 255, .35);
-  color: #ffffff;
-}
-.yx-filter.is-active {
-  border-color: #ffffff;
-  color: #000000;
-  background: #ffffff;
 }
 .yx-grid {
   max-width: 1180px;
