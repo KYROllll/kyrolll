@@ -90,7 +90,7 @@ const busClaimLine = ({ beatId, at, ownerId, id, generation }) => JSON.stringify
 test("the fifth release is scheduled, packaged and pointed at the free-download form", () => {
   const { window } = catalogContextFor();
   const catalog = window.KYROlll_CATALOG;
-  assert.equal(catalog.length, 13, "the catalog carries thirteen beat releases");
+  assert.equal(catalog.length, 14, "the catalog carries fourteen beat releases");
   const beat = window.KYROlll_HELPERS.beatById("just-d0-it");
   assert.equal(beat.title, "[FREE 100%] YEAT TYPE BEAT - JUST D0 IT");
   assert.equal(beat.shortTitle, "JUST D0 IT");
@@ -165,13 +165,44 @@ test("the MASK drop is scheduled for 2026-12-29 21:00 in Asia/Jerusalem with its
   assert(readFileSync(new URL("./assets/mask.webp", import.meta.url)).length > 0, "assets/mask.webp is ingested");
 });
 
+test("the NOT A FOLLOWER. drop is scheduled for 2027-01-01 21:00 in Asia/Jerusalem with its cover, MP3, WAV and tracked stems", () => {
+  const { window } = catalogContextFor();
+  const helpers = window.KYROlll_HELPERS;
+  const beat = helpers.beatById("not-a-follower");
+  assert(beat, "the NOT A FOLLOWER. drop resolves from its id and slug");
+  assert.equal(beat.title, "[FREE 100%] BEAT 14 - NOT A FOLLOWER.");
+  assert.equal(beat.shortTitle, "NOT A FOLLOWER.");
+  assert.equal(beat.img, "assets/not-a-follower.webp");
+  assert.equal(beat.bpm, 140);
+  assert.equal(beat.key, "C");
+  assert.equal(beat.preview, "https://github.com/KYROllll/KYROlll/releases/download/media-v1/not-a-follower.mp3");
+  assert.equal(beat.vinylVariant, undefined, "every record is the same pressing, not hand-assigned");
+  assert.equal(beat.releaseAt, "2027-01-01T21:00:00+02:00", "NOT A FOLLOWER. drops at 21:00 Israel time");
+  const releaseAt = Date.parse("2027-01-01T21:00:00+02:00");
+  assert.equal(helpers.releaseAt(beat), releaseAt);
+  assert.equal(helpers.isReleased(beat, releaseAt - 1), false, "the beat stays scheduled until 21:00");
+  assert.equal(helpers.isReleased(beat, releaseAt), true, "the beat unlocks on the clock");
+  assert.equal(beat.exclusiveLocked, undefined, "NOT A FOLLOWER. ships free, not pre-claimed");
+  assert.deepEqual(Array.from(beat.deliverables.exclusive, (item) => item.file), [
+    "https://github.com/KYROllll/KYROlll/releases/download/media-v1/not-a-follower.mp3",
+    "https://github.com/KYROllll/KYROlll/releases/download/media-v1/not-a-follower.wav",
+    "https://github.com/KYROllll/KYROlll/releases/download/media-v1/not-a-follower-stems.zip",
+  ]);
+  assert.deepEqual(Array.from(beat.deliverables.exclusive, (item) => item.name), [
+    "kyrolll - NOT A FOLLOWER. (140 BPM - C).mp3",
+    "kyrolll - NOT A FOLLOWER. (140 BPM - C).wav",
+    "kyrolll - NOT A FOLLOWER. (140 BPM - C) - TRACKED STEMS.zip",
+  ]);
+  assert(readFileSync(new URL("./assets/not-a-follower.webp", import.meta.url)).length > 0, "assets/not-a-follower.webp is ingested");
+});
+
 test("the re-ingested ADLL beat is scheduled for today at 19:00 with its graffiti-splatter pressing", () => {
   const { window } = catalogContextFor();
   const catalog = window.KYROlll_CATALOG;
-  assert.equal(catalog.length, 13, "the catalog carries thirteen beat releases");
+  assert.equal(catalog.length, 14, "the catalog carries fourteen beat releases");
   assert.deepEqual(Array.from(catalog, (beat) => beat.slug),
-    ["flesh", "the-flow", "green-flesh", "squish", "just-d0-it", "adll", "gunna-type", "white-night", "beat-0009", "texas-tape", "no-cap", "cochise-type-beat", "mask"],
-    "the thirteen beats are intact, in order, with MELTDOWN moved out of FREE BEATS");
+    ["flesh", "the-flow", "green-flesh", "squish", "just-d0-it", "adll", "gunna-type", "white-night", "beat-0009", "texas-tape", "no-cap", "cochise-type-beat", "mask", "not-a-follower"],
+    "the fourteen beats are intact, in order, with MELTDOWN moved out of FREE BEATS");
   const beat = window.KYROlll_HELPERS.beatById("adll");
   assert(beat, "ADLL resolves from its id and slug");
   assert.equal(beat.title, "[FREE 100%] YEAT TYPE BEAT - A.D.L");
@@ -645,7 +676,7 @@ test("every beat is pressed from its own cover, and the beat page keeps a sticky
   const catalogContext = vm.createContext({ window });
   vm.runInContext(readFileSync(new URL("./catalog.js", import.meta.url), "utf8"), catalogContext);
   const beats = window.KYROlll_CATALOG;
-  assert.equal(beats.length, 13, "the thirteen pressings come from the thirteen beats");
+  assert.equal(beats.length, 14, "the fourteen pressings come from the fourteen beats");
   beats.forEach((beat) => {
     assert.equal(beat.vinylVariant, undefined, `${beat.slug}: no hand-assigned variant — the cover is the pressing`);
     assert.match(beat.img, /^assets\/.+\.(?:png|jpe?g|webp)$/i, `${beat.slug}: the beat carries the cover the palette is read from`);

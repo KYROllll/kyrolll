@@ -118,6 +118,32 @@ test("MASK is scheduled in the feed for 2026-12-29 21:00 Asia/Jerusalem", () => 
   assert.deepEqual(event.filter((line) => line.startsWith("TRIGGER:")).map((line) => line.slice(8)), ["-P1D", "-PT15M"]);
 });
 
+test("NOT A FOLLOWER. is scheduled in the feed for 2027-01-01 21:00 Asia/Jerusalem", () => {
+  const drop = CALENDAR_DROPS.find((item) => item.slug === "not-a-follower");
+  assert.ok(drop, "NOT A FOLLOWER. is in the feed schedule");
+  assert.equal(drop.kind, "beat");
+  assert.equal(drop.channel, "beats");
+  assert.equal(drop.title, "[FREE 100%] BEAT 14 - NOT A FOLLOWER.");
+  assert.equal(drop.shortTitle, "NOT A FOLLOWER.");
+  assert.equal(drop.releaseAt, "2027-01-01T21:00:00+02:00");
+  assert.equal(drop.timezone, CALENDAR_TIMEZONE);
+  assert.equal(drop.bpm, 140);
+  assert.equal(drop.key, "C");
+  assert.equal(eventUid(drop), "kyrolll-not-a-follower@kyrolll.store");
+  assert.equal(eventSequence(drop), 1);
+  const feed = parseFeed(buildCalendar({ channel: "all", now: Date.UTC(2026, 11, 25) }));
+  const event = feed.events.find((item) => feed.property(item, "UID") === "kyrolll-not-a-follower@kyrolll.store");
+  assert.ok(event, "NOT A FOLLOWER. has its own event");
+  assert.equal(feed.property(event, "DTSTART"), "20270101T190000Z", "21:00 Israel time is 19:00Z in January");
+  assert.equal(feed.property(event, "DTEND"), "20270101T193000Z");
+  assert.equal(feed.property(event, "SEQUENCE"), "1");
+  assert.equal(feed.property(event, "URL"), "https://www.kyrolll.store/?focus=not-a-follower");
+  assert.match(feed.property(event, "SUMMARY"), /BEAT 14 - NOT A FOLLOWER\./);
+  assert.match(feed.property(event, "DESCRIPTION"), /140 BPM \/ C/);
+  assert.match(feed.property(event, "DESCRIPTION"), /2027-01-01 21:00 ASIA\/JERUSALEM/);
+  assert.deepEqual(event.filter((line) => line.startsWith("TRIGGER:")).map((line) => line.slice(8)), ["-P1D", "-PT15M"]);
+});
+
 test("UIDs are deterministic per drop slug and survive schedule and metadata changes", () => {
   const base = { slug: "the-flow", kind: "beat", channel: "beats", title: "THE FLOW", releaseAt: "2026-10-19T23:00:00+03:00", timezone: CALENDAR_TIMEZONE, sequence: 1 };
   const changed = { ...base, title: "THE FLOW (UPDATED)", releaseAt: "2026-10-20T23:00:00+03:00", sequence: 2 };
@@ -168,7 +194,7 @@ test("channel filtering serves all, beats or plugins", () => {
   const all = calendarDropsFor("all");
   const beats = calendarDropsFor("beats");
   const plugins = calendarDropsFor("plugins");
-  assert.equal(beats.length, 12, "twelve scheduled beats");
+  assert.equal(beats.length, 13, "thirteen scheduled beats");
   assert.equal(plugins.length, 1, "one scheduled plug-in drop");
   assert.equal(all.length, beats.length + plugins.length);
   assert.equal(plugins[0].slug, "meltdown");
@@ -179,7 +205,7 @@ test("channel filtering serves all, beats or plugins", () => {
   assert.equal(pluginFeed.events.length, 1);
   assert.equal(pluginFeed.property(pluginFeed.events[0], "UID"), "kyrolll-meltdown@kyrolll.store");
   const beatFeed = parseFeed(buildCalendar({ channel: "beats", now: 0 }));
-  assert.equal(beatFeed.events.length, 12);
+  assert.equal(beatFeed.events.length, 13);
   assert.equal(beatFeed.events.some((event) => beatFeed.property(event, "UID") === "kyrolll-meltdown@kyrolll.store"), false);
 });
 

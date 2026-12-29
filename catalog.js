@@ -180,7 +180,7 @@
      shared motion pause hold every step visible and still. */
   function calendarSyncMarkup(feed) {
     const url = String(feed || calendarFeedUrl("all"));
-    const label = "CALENDAR SETUP GUIDE — 1 ADD FEED, 2 OPEN INFO, 3 SET AUTO-REFRESH FROM EVERY WEEK TO EVERY 5 MINUTES OR EVERY HOUR, 4 LIVE SYNC: NEW DROPS SORY, MASK AND MELTDOWN APPEAR AUTOMATICALLY FROM " + url + ".";
+    const label = "CALENDAR SETUP GUIDE — 1 ADD FEED, 2 OPEN INFO, 3 SET AUTO-REFRESH FROM EVERY WEEK TO EVERY 5 MINUTES OR EVERY HOUR, 4 LIVE SYNC: NEW DROPS SORY, MASK, NOT A FOLLOWER AND MELTDOWN APPEAR AUTOMATICALLY FROM " + url + ".";
     const infoGlyph = '<svg class="yx-calendar-sync__info-glyph" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><circle cx="6" cy="6" r="4.6"/><path d="M6 5.4v3M6 3.5v.1"/></svg>';
     return '<div class="yx-calendar-sync" role="img" aria-label="' + escapeCalendarMarkup(label) + '">' +
         '<span class="yx-calendar-sync__rail" aria-hidden="true"><span class="yx-calendar-sync__rail-dot"></span></span>' +
@@ -225,12 +225,13 @@
             '<span class="yx-calendar-sync__step-num" aria-hidden="true">04</span>' +
             '<span class="yx-calendar-sync__step-body">' +
               '<span class="yx-calendar-sync__step-title">LIVE SYNC</span>' +
-              '<span class="yx-calendar-sync__step-copy">NEW DROPS LIKE SORY, MASK AND MELTDOWN APPEAR AUTOMATICALLY.</span>' +
+              '<span class="yx-calendar-sync__step-copy">NEW DROPS LIKE SORY, MASK, NOT A FOLLOWER AND MELTDOWN APPEAR AUTOMATICALLY.</span>' +
               '<span class="yx-calendar-sync__step-visual yx-calendar-sync__sync-row" aria-hidden="true">' +
                 '<span class="yx-calendar-sync__pulse"></span>' +
                 '<span class="yx-calendar-sync__drops">' +
                   '<span class="yx-calendar-sync__drop yx-calendar-sync__drop--sory">SORY</span>' +
                   '<span class="yx-calendar-sync__drop yx-calendar-sync__drop--mask">MASK</span>' +
+                  '<span class="yx-calendar-sync__drop yx-calendar-sync__drop--not-a-follower">NOT A FOLLOWER.</span>' +
                   '<span class="yx-calendar-sync__drop yx-calendar-sync__drop--meltdown">MELTDOWN</span>' +
                 '</span>' +
               '</span>' +
@@ -560,6 +561,27 @@
           { file: "https://github.com/KYROllll/KYROlll/releases/download/media-v1/mask.mp3", name: "kyrolll - MASK (126 BPM - G).mp3", label: "UNTAGGED MP3" },
           { file: "https://github.com/KYROllll/KYROlll/releases/download/media-v1/mask.wav", name: "kyrolll - MASK (126 BPM - G).wav", label: "HIGH-QUALITY WAV" },
           { file: "https://github.com/KYROllll/KYROlll/releases/download/media-v1/mask-stems.zip", name: "kyrolll - MASK (126 BPM - G) - TRACKED STEMS.zip", label: "TRACKED STEMS" }
+        ]
+      }
+    },
+    // BEAT 14 - NOT A FOLLOWER. — scheduled drop at 21:00 (Israel time).
+    // Heavy WAV/stems stay on the GitHub Release; only the artwork is local.
+    {
+      id: "not-a-follower",
+      slug: "not-a-follower",
+      title: "[FREE 100%] BEAT 14 - NOT A FOLLOWER.",
+      shortTitle: "NOT A FOLLOWER.",
+      img: "assets/not-a-follower.webp",
+      bpm: 140,
+      key: "C",
+      preview: "https://github.com/KYROllll/KYROlll/releases/download/media-v1/not-a-follower.mp3",
+      youtube: "https://www.youtube.com/@KYROlll00",
+      releaseAt: "2027-01-01T21:00:00+02:00",
+      deliverables: {
+        exclusive: [
+          { file: "https://github.com/KYROllll/KYROlll/releases/download/media-v1/not-a-follower.mp3", name: "kyrolll - NOT A FOLLOWER. (140 BPM - C).mp3", label: "UNTAGGED MP3" },
+          { file: "https://github.com/KYROllll/KYROlll/releases/download/media-v1/not-a-follower.wav", name: "kyrolll - NOT A FOLLOWER. (140 BPM - C).wav", label: "HIGH-QUALITY WAV" },
+          { file: "https://github.com/KYROllll/KYROlll/releases/download/media-v1/not-a-follower-stems.zip", name: "kyrolll - NOT A FOLLOWER. (140 BPM - C) - TRACKED STEMS.zip", label: "TRACKED STEMS" }
         ]
       }
     }

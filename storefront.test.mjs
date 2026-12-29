@@ -164,12 +164,12 @@ test('the home is a solid black compact grid with the category menu', async () =
       })(),
     };
   });
-  assert.equal(home.cards, 13, 'all thirteen beat releases are in the grid');
-  assert.equal(home.count, '13', 'the release count is derived from the beat catalog');
+  assert.equal(home.cards, 14, 'all fourteen beat releases are in the grid');
+  assert.equal(home.count, '14', 'the release count is derived from the beat catalog');
   assert.equal(home.columns, 4, 'the desktop grid is four compact columns');
   assert.equal(home.canvas, 0, 'the falling-petal canvas is gone');
   assert.equal(home.bg, 'rgb(0, 0, 0)', 'the page sits on solid pitch black');
-  assert.match(home.first, /^13 \| MASK \| 126 BPM \/ G \| BEAT 13 \| DROPPING SOON/, 'MELTDOWN is not a beat card; MASK leads the beat grid');
+  assert.match(home.first, /^14 \| NOT A FOLLOWER\. \| 140 BPM \/ C \| BEAT 14 \| DROPPING SOON/, 'MELTDOWN is not a beat card; NOT A FOLLOWER. leads the beat grid');
   assert.equal(home.main, 'none', 'the old catalog document is not below the archive');
   assert.equal(home.room, 0, 'the vinyl room is gone from the home route');
   assert.equal(home.overflow, 0, 'the home never scrolls sideways');
@@ -322,7 +322,7 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
   assert.deepEqual(view.filters.map((item) => item.label), ['ALL', 'BEATS', 'PLUG-INS'], 'the three category filters are present');
   assert.deepEqual(view.days, ['2026-12-04', '2026-12-12', '2026-12-23', '2026-12-25', '2026-12-29'], 'only scheduled days are actionable in the month');
   assert.equal(view.dayHidden, true, 'the day schedule starts closed');
-  assert.equal(view.count, '15', 'twelve scheduled beats plus FLESH, SOUL and MELTDOWN are counted');
+  assert.equal(view.count, '16', 'thirteen scheduled beats plus FLESH, SOUL and MELTDOWN are counted');
   assert.match(view.sory.text, /23 .*SORY/, 'SORY carries its release day and name');
   assert.match(view.nocap.text, /04 .*NO CAP/, 'NO CAP carries its release day and name');
   assert.match(view.soul.text, /12 .*SOUL/, 'SOUL carries its release day and name');
@@ -371,6 +371,35 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
   await page.locator('[data-yx-calendar-today]').click();
   await page.locator('[data-yx-calendar-next]').click();
   assert.equal(await page.locator('[data-yx-calendar-month]').textContent(), 'JANUARY 2027', 'NEXT moves to the next month');
+  assert.equal(await page.locator('[data-yx-calendar-day]').count(), 1, 'only NOT A FOLLOWER. is scheduled in January 2027');
+  const janFirst = await page.locator('[data-yx-calendar-day="2027-01-01"]').innerText();
+  assert.match(janFirst.replace(/\s+/g, ' '), /01 .*NOT A FOLLOWER\./, 'NOT A FOLLOWER. carries its January release day and name');
+  await page.locator('[data-yx-calendar-filter="beats"]').click();
+  assert.equal(await page.locator('[data-yx-calendar-day]').count(), 1, 'BEATS keeps the January beat day');
+  assert.equal(await page.locator('[data-yx-calendar-day="2027-01-01"]').count(), 1, 'NOT A FOLLOWER. is a beat day under BEATS');
+  await page.locator('[data-yx-calendar-day="2027-01-01"]').click();
+  await page.waitForFunction(() => document.querySelector('[data-yx-calendar-stage]')?.classList.contains('is-day'));
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('#yx-calendar-day')).visibility === 'visible');
+  const janDay = await page.evaluate(() => {
+    const card = document.querySelector('#yx-calendar-list [data-yx-calendar-beat="not-a-follower"]');
+    return {
+      title: document.querySelector('[data-yx-calendar-day-title]')?.textContent.trim(),
+      cardCount: document.querySelectorAll('#yx-calendar-list .yx-cal-card').length,
+      text: card?.innerText.replace(/\s+/g, ' ').trim(),
+      img: card?.querySelector('img')?.getAttribute('src'),
+    };
+  });
+  assert.match(janDay.title, /01 JANUARY 2027/, 'the NOT A FOLLOWER. day names its date');
+  assert.equal(janDay.cardCount, 1, 'the NOT A FOLLOWER. day lists one time slot');
+  assert.match(janDay.text, /BEAT DROP/, 'NOT A FOLLOWER. is listed as a beat drop');
+  assert.match(janDay.text, /21:00/, 'NOT A FOLLOWER. shows its Asia/Jerusalem release hour');
+  assert.match(janDay.text, /NOT A FOLLOWER\./, 'NOT A FOLLOWER. carries its catalog title and trailing period');
+  assert.match(janDay.text, /DROPPING SOON/, 'NOT A FOLLOWER. is still scheduled at the test clock');
+  assert.match(janDay.img, /assets\/not-a-follower\.webp/, 'NOT A FOLLOWER. keeps its cover art');
+  await page.locator('[data-yx-calendar-back]').click();
+  await page.waitForFunction(() => !document.querySelector('[data-yx-calendar-stage]')?.classList.contains('is-day'));
+  await page.waitForFunction(() => document.querySelector('#yx-calendar-day').hidden);
+  await page.locator('[data-yx-calendar-filter="all"]').click();
   await page.locator('[data-yx-calendar-today]').click();
   assert.equal(await page.locator('[data-yx-calendar-month]').textContent(), 'DECEMBER 2026', 'TODAY returns to the current month');
 
@@ -387,7 +416,7 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
   assert.equal(await page.locator('[data-yx-calendar-filter="plugins"]').getAttribute('aria-pressed'), 'true');
   await page.locator('[data-yx-calendar-filter="all"]').click();
   assert.equal(await page.locator('[data-yx-calendar-day]').count(), 5, 'ALL restores the full month');
-  assert.equal(await page.locator('[data-yx-calendar-count]').textContent(), '15');
+  assert.equal(await page.locator('[data-yx-calendar-count]').textContent(), '16');
 
   // Choosing a scheduled day animates into the day schedule with time slots and actions.
   await page.locator('[data-yx-calendar-day="2026-12-25"]').click();
@@ -543,8 +572,9 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
   assert.match(modal.syncText, /LIVE SYNC/);
   assert.match(modal.syncText, /SORY/);
   assert.match(modal.syncText, /MASK/);
+  assert.match(modal.syncText, /NOT A FOLLOWER\./);
   assert.match(modal.syncText, /MELTDOWN/);
-  assert.match(modal.syncLabel, /SETUP GUIDE.*ADD FEED.*OPEN INFO.*EVERY 5 MINUTES.*EVERY HOUR.*LIVE SYNC.*SORY.*MASK.*MELTDOWN/i);
+  assert.match(modal.syncLabel, /SETUP GUIDE.*ADD FEED.*OPEN INFO.*EVERY 5 MINUTES.*EVERY HOUR.*LIVE SYNC.*SORY.*MASK.*NOT A FOLLOWER.*MELTDOWN/i);
   assert.equal(modal.anim.step, 'yxCalendarStep', 'the four setup steps animate on the shared clock');
   assert.equal(modal.anim.stepDelay, '0s');
   assert.equal(modal.anim.pulse, 'yxCalendarSyncPulse');
@@ -2219,7 +2249,7 @@ test('choosing a record zooms it open in place and offers the packages', async (
     focused: document.activeElement && document.activeElement.classList.contains('yx-card'),
   }));
   assert.equal(back.homeHidden, false, 'ALL BEATS restores the archive');
-  assert.equal(back.cards, 13, 'every record is back in the grid');
+  assert.equal(back.cards, 14, 'every record is back in the grid');
   assert.equal(back.scrollY, archive.scrollY, 'the archive keeps its place after the landing');
   assert.deepEqual(back.media, archive.media, 'no card reflowed or moved during open and close');
   assert.equal(back.focused, true, 'focus returns to the card that was chosen');
@@ -2450,7 +2480,7 @@ test('the artwork collection opens in place as locked collector pieces', async (
     artHidden: document.querySelector('#yx-artwork').hidden,
   }));
   assert.equal(beats.active, 'FREE BEATS');
-  assert.equal(beats.cards, 13);
+  assert.equal(beats.cards, 14);
   assert.equal(beats.artHidden, true);
   assert(!/view=artwork/.test(beats.url), 'the menu switches back to the beats archive');
 

@@ -176,6 +176,18 @@ export const CALENDAR_DROPS = [
     bpm: 126,
     key: "G",
     sequence: 1
+  },
+  {
+    slug: "not-a-follower",
+    kind: "beat",
+    channel: "beats",
+    title: "[FREE 100%] BEAT 14 - NOT A FOLLOWER.",
+    shortTitle: "NOT A FOLLOWER.",
+    releaseAt: "2027-01-01T21:00:00+02:00",
+    timezone: CALENDAR_TIMEZONE,
+    bpm: 140,
+    key: "C",
+    sequence: 1
   }
 ];
 
