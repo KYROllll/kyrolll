@@ -79,7 +79,10 @@
     const clean = String((beat && beat.title) || "").replace(/^\[FREE 100%\]\s*/i, "").trim();
     const parts = clean.split(/\s+-\s+/);
     if (parts.length < 2) return { name: clean, type: "ORIGINAL PRODUCTION" };
-    return { name: parts[parts.length - 1], type: parts.slice(0, -1).join(" - ") };
+    const name = parts[parts.length - 1];
+    const type = parts.slice(0, -1).join(" - ");
+    if (/^BEAT\s+\d+$/i.test(type)) return { name, type: "BEAT" };
+    return { name, type };
   }
 
   function beatPage(beat, options) {
@@ -99,8 +102,8 @@
 
   function home(options) {
     set({
-      title: `${SITE} — FREE TYPE BEATS, UNTAGGED MP3, WAV & STEMS`,
-      description: `${SITE} IS A FREE BEAT ARCHIVE — STREAM ORIGINAL TYPE BEATS AND CLAIM THE 100% EXCLUSIVE LICENSE WITH UNTAGGED MP3, HIGH-QUALITY WAV, TRACKED STEMS AND A SIGNED PDF. NO CART, NO PAYWALL.`,
+      title: `${SITE} — FREE BEATS, UNTAGGED MP3, WAV & STEMS`,
+      description: `${SITE} IS A FREE BEAT ARCHIVE — STREAM ORIGINAL BEATS AND CLAIM THE 100% EXCLUSIVE LICENSE WITH UNTAGGED MP3, HIGH-QUALITY WAV, TRACKED STEMS AND A SIGNED PDF. NO CART, NO PAYWALL.`,
       canonical: "/",
       robots: options && options.legacy ? LEGACY_NOINDEX : undefined,
     });

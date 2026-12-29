@@ -119,7 +119,13 @@
     const clean = String(beat.title || "").replace(/^\[FREE 100%\]\s*/i, "").trim();
     const parts = clean.split(/\s+-\s+/);
     if (parts.length < 2) return { name: clean, type: "ORIGINAL PRODUCTION" };
-    return { name: parts[parts.length - 1], type: parts.slice(0, -1).join(" - ") };
+    const name = parts[parts.length - 1];
+    const type = parts.slice(0, -1).join(" - ");
+    /* A numbered "BEAT 13 - NAME" title already prints its number in the card
+       index, so the duplicate BEAT 13 / BEAT 14 subtitle is omitted. Legacy
+       rapper type-beat subtitles are left untouched. */
+    if (/^BEAT\s+\d+$/i.test(type)) return { name, type: "" };
+    return { name, type };
   }
 
   /* The sheet, the tools view and the gallery each have their own head copy.
@@ -201,7 +207,7 @@
         <span class="yx-card__name">${brandHTML(name)}</span>
         <span class="yx-card__specs">${esc(specsFor(beat))}</span>
       </span>
-      <span class="yx-card__type">${esc(type)}</span>
+      ${type ? `<span class="yx-card__type">${esc(type)}</span>` : ""}
       ${flag}
     </button>`;
   }
@@ -453,7 +459,7 @@
           ${calendarStatusHTML("beat", item)}
         </span>
         <span class="yx-cal-card__name">${brandHTML(name)}</span>
-        <span class="yx-cal-card__meta">${esc(specsFor(item))} / ${esc(type)}</span>
+        <span class="yx-cal-card__meta">${esc(specsFor(item))}${type ? ` / ${esc(type)}` : ""}</span>
         <span class="yx-cal-card__action">OPEN RECORD <span aria-hidden="true">→</span></span>
       </span>
     </button>`;
@@ -691,6 +697,7 @@
     focusIndex.textContent = numberFor(beat);
     focusTitle.innerHTML = brandHTML(name);
     focusType.textContent = type;
+    focusType.hidden = !type;
     focusSpecs.textContent = specsFor(beat);
     focus.classList.remove("is-art");
     /* A record arriving fresh carries no gate: every row's slot is emptied

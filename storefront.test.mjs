@@ -130,6 +130,13 @@ test('the home is a solid black compact grid with the category menu', async () =
       columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length,
       first: cards[0].innerText.replace(/\n/g, ' | '),
       count: document.querySelector('[data-yx-count]').textContent,
+      filters: [...document.querySelectorAll('.yx-filter')].map((node) => node.textContent.trim()),
+      types: Object.fromEntries(['not-a-follower', 'mask', 'cochise-type-beat', 'no-cap'].map((id) => {
+        const type = document.querySelector(`[data-yx-beat="${id}"] .yx-card__type`);
+        return [id, type ? type.textContent.trim() : null];
+      })),
+      title: document.title,
+      description: document.querySelector('meta[name="description"]')?.getAttribute('content') || '',
       main: getComputedStyle(document.querySelector('main')).display,
       room: document.querySelectorAll('[data-room], .room').length,
       nav: [...document.querySelectorAll('.site-nav__link')].map((node) => ({
@@ -169,7 +176,15 @@ test('the home is a solid black compact grid with the category menu', async () =
   assert.equal(home.columns, 4, 'the desktop grid is four compact columns');
   assert.equal(home.canvas, 0, 'the falling-petal canvas is gone');
   assert.equal(home.bg, 'rgb(0, 0, 0)', 'the page sits on solid pitch black');
-  assert.match(home.first, /^14 \| NOT A FOLLOWER\. \| 140 BPM \/ C \| BEAT 14 \| DROPPING SOON/, 'MELTDOWN is not a beat card; NOT A FOLLOWER. leads the beat grid');
+  assert.match(home.first, /^14 \| NOT A FOLLOWER\. \| 140 BPM \/ C \| DROPPING SOON/, 'MELTDOWN is not a beat card; NOT A FOLLOWER. leads the beat grid');
+  assert.doesNotMatch(home.first, /BEAT 14/, 'the redundant BEAT 14 subtitle is gone from the card');
+  assert.deepEqual(home.filters, ['BPM', 'PREVIEW'], 'the TAG filter pill is gone from the beats toolbar');
+  assert.equal(home.types['not-a-follower'], null, 'NOT A FOLLOWER. omits the redundant BEAT 14 subtitle line');
+  assert.equal(home.types.mask, null, 'MASK omits the redundant BEAT 13 subtitle line');
+  assert.equal(home.types['cochise-type-beat'], 'COCHISE TYPE BEAT', 'SORY keeps its legacy rapper type-beat subtitle');
+  assert.equal(home.types['no-cap'], 'NBA YOUNGBOY TYPE BEAT', 'NO CAP keeps its legacy rapper type-beat subtitle');
+  assert.match(home.title, /^kyrolll — FREE BEATS, UNTAGGED MP3, WAV & STEMS$/);
+  assert.doesNotMatch(home.title + ' ' + home.description, /TYPE BEATS/, 'archive head copy drops TYPE BEATS while keeping kyrolll lowercase');
   assert.equal(home.main, 'none', 'the old catalog document is not below the archive');
   assert.equal(home.room, 0, 'the vinyl room is gone from the home route');
   assert.equal(home.overflow, 0, 'the home never scrolls sideways');
@@ -394,6 +409,7 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
   assert.match(janDay.text, /BEAT DROP/, 'NOT A FOLLOWER. is listed as a beat drop');
   assert.match(janDay.text, /21:00/, 'NOT A FOLLOWER. shows its Asia/Jerusalem release hour');
   assert.match(janDay.text, /NOT A FOLLOWER\./, 'NOT A FOLLOWER. carries its catalog title and trailing period');
+  assert.doesNotMatch(janDay.text, /BEAT 14/, 'NOT A FOLLOWER. carries no redundant BEAT 14 subtitle in the day view');
   assert.match(janDay.text, /DROPPING SOON/, 'NOT A FOLLOWER. is still scheduled at the test clock');
   assert.match(janDay.img, /assets\/not-a-follower\.webp/, 'NOT A FOLLOWER. keeps its cover art');
   await page.locator('[data-yx-calendar-back]').click();
@@ -471,6 +487,7 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
   assert.match(maskDay.text, /BEAT DROP/, 'MASK is listed as a beat drop');
   assert.match(maskDay.text, /21:00/, 'MASK shows its Asia/Jerusalem release hour');
   assert.match(maskDay.text, /MASK/, 'MASK carries its catalog title');
+  assert.doesNotMatch(maskDay.text, /BEAT 13/, 'MASK carries no redundant BEAT 13 subtitle in the day view');
   assert.match(maskDay.text, /DROPPING SOON/, 'MASK is still scheduled at the test clock');
   assert.match(maskDay.img, /assets\/mask\.webp/, 'MASK keeps its cover art');
   await page.locator('[data-yx-calendar-back]').click();
@@ -495,6 +512,7 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
   assert.match(soryDay.text, /BEAT DROP/, 'SORY is listed as a beat drop');
   assert.match(soryDay.text, /23:00/, 'SORY shows its Asia/Jerusalem release hour');
   assert.match(soryDay.text, /SORY/, 'SORY carries its catalog title');
+  assert.match(soryDay.text, /COCHISE TYPE BEAT/, 'SORY keeps its legacy rapper type-beat subtitle in the day view');
   assert.match(soryDay.text, /OUT NOW/, 'SORY is live at the test clock');
   assert.match(soryDay.text, /OPEN RECORD/, 'the slot carries the OPEN RECORD action');
   assert.match(soryDay.img, /cochise-type-beat\.webp/, 'SORY keeps its cover art');
@@ -3218,6 +3236,24 @@ test('focus deep links work and a beat link folds into the focus view', async ()
   assert.match(deep.canonical, /\?focus=gunna-type$/, 'the canonical is the current focus URL');
   assert.match(deep.robots, /^index, follow/, 'a direct focus link stays indexable');
   assert.doesNotMatch(deep.search, /[?&]beat=/, 'a direct focus link carries no legacy beat parameter');
+
+  await page.goto(`${base}/?now=${encodeURIComponent(NOW)}&focus=not-a-follower`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => !document.querySelector('#yx-focus').hidden);
+  const numbered = await page.evaluate(() => {
+    const type = document.querySelector('[data-yx-focus-type]');
+    return {
+      title: document.querySelector('[data-yx-focus-title]')?.textContent.trim(),
+      type: type?.textContent || '',
+      typeHidden: !!type?.hidden,
+      typeDisplay: type ? getComputedStyle(type).display : '',
+      pageTitle: document.title,
+    };
+  });
+  assert.equal(numbered.title, 'NOT A FOLLOWER.', 'the scheduled record opens in focus by slug');
+  assert.equal(numbered.type, '', 'the redundant BEAT 14 subtitle is empty in focus');
+  assert.equal(numbered.typeHidden, true, 'the empty subtitle line is hidden');
+  assert.equal(numbered.typeDisplay, 'none', 'no blank subtitle row remains under the title');
+  assert.doesNotMatch(numbered.pageTitle, /BEAT 14/, 'the focus head copy carries no redundant BEAT 14');
 
   await page.goto(`${base}/?beat=white-night`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => !document.querySelector('#yx-focus').hidden);
