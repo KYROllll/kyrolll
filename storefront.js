@@ -496,7 +496,9 @@
           const kind = entry.kind === "plugin" ? "plugin" : "beat";
           const locked = kind === "beat" && isLocked(entry.item);
           const state = locked ? "locked" : !isReleased(entry.item) ? "pending" : "live";
-          return `<span class="yx-cal__mark yx-cal__mark--${kind} is-${state}">${esc(calendarEntryName(entry))}</span>`;
+          return `<span class="yx-cal__mark yx-cal__mark--${kind} is-${state}">` +
+            `<img class="yx-cal__mark-flower" src="assets/kyrolll-logo.png?v=2" alt="" width="512" height="512" aria-hidden="true" decoding="async">` +
+            `<span class="yx-cal__mark-label">${esc(calendarEntryName(entry))}</span></span>`;
         })
         .join("");
       const number = pad2(date.getUTCDate());

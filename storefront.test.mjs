@@ -336,17 +336,48 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
           pointerEvents: style.pointerEvents,
         };
       }),
+      markers: [...document.querySelectorAll('.yx-cal__mark')].map((mark) => {
+        const style = getComputedStyle(mark);
+        const flower = mark.querySelector('.yx-cal__mark-flower');
+        return {
+          text: mark.textContent.trim(),
+          background: style.backgroundColor,
+          backgroundImage: style.backgroundImage,
+          borderWidth: style.borderTopWidth,
+          borderStyle: style.borderTopStyle,
+          boxShadow: style.boxShadow,
+          padding: style.padding,
+          flower: flower && {
+            src: flower.getAttribute('src'),
+            animation: getComputedStyle(flower).animationName,
+          },
+        };
+      }),
       maskMark: (() => {
         const mark = document.querySelector('[data-yx-calendar-day="2026-12-29"] .yx-cal__mark');
         if (!mark) return null;
         const style = getComputedStyle(mark);
+        const flower = mark.querySelector('.yx-cal__mark-flower');
+        const flowerStyle = flower && getComputedStyle(flower);
         return {
           text: mark.textContent.trim(),
           className: mark.className,
           background: style.backgroundColor,
+          backgroundImage: style.backgroundImage,
           color: style.color,
-          border: style.borderTopColor,
+          borderWidth: style.borderTopWidth,
+          borderStyle: style.borderTopStyle,
+          boxShadow: style.boxShadow,
+          padding: style.padding,
           fontWeight: style.fontWeight,
+          flower: flower && {
+            src: flower.getAttribute('src'),
+            hidden: flower.getAttribute('aria-hidden'),
+            animation: flowerStyle.animationName,
+            duration: flowerStyle.animationDuration,
+            iteration: flowerStyle.animationIterationCount,
+            box: flower.getBoundingClientRect().width,
+          },
         };
       })(),
       subscribe: (() => {
@@ -379,16 +410,43 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
   assert.deepEqual(view.maskMark && {
     text: view.maskMark.text,
     background: view.maskMark.background,
+    backgroundImage: view.maskMark.backgroundImage,
     color: view.maskMark.color,
-    border: view.maskMark.border,
+    borderWidth: view.maskMark.borderWidth,
+    borderStyle: view.maskMark.borderStyle,
+    boxShadow: view.maskMark.boxShadow,
+    padding: view.maskMark.padding,
   }, {
     text: 'MASK',
-    background: 'rgb(11, 11, 11)',
+    background: 'rgba(0, 0, 0, 0)',
+    backgroundImage: 'none',
     color: 'rgb(255, 255, 255)',
-    border: 'rgb(255, 255, 255)',
-  }, 'the scheduled MASK drop marker uses crisp dark tech styling with a clean white border');
+    borderWidth: '0px',
+    borderStyle: 'none',
+    boxShadow: 'none',
+    padding: '0px',
+  }, 'the scheduled MASK drop marker uses frameless tech styling with no chip border or fill');
   assert.match(view.maskMark.className, /is-pending/, 'the MASK marker is marked as an upcoming drop');
   assert.equal(view.maskMark.fontWeight, '700', 'the scheduled marker carries bold weight');
+  assert.deepEqual(view.maskMark.flower, {
+    src: 'assets/kyrolll-logo.png?v=2',
+    hidden: 'true',
+    animation: 'yxFlowerSpin',
+    duration: '16s',
+    iteration: 'infinite',
+    box: 9,
+  }, 'the MASK marker leads with the turning kyrolll flower');
+  assert.ok(view.markers.length >= 4, 'the month grid carries markers for its scheduled drops');
+  for (const marker of view.markers) {
+    assert.equal(marker.borderWidth, '0px', `${marker.text} marker has no frame border`);
+    assert.equal(marker.borderStyle, 'none', `${marker.text} marker has no border style`);
+    assert.equal(marker.background, 'rgba(0, 0, 0, 0)', `${marker.text} marker has no chip fill`);
+    assert.equal(marker.backgroundImage, 'none', `${marker.text} marker has no chip texture`);
+    assert.equal(marker.boxShadow, 'none', `${marker.text} marker casts no chip shadow`);
+    assert.equal(marker.padding, '0px', `${marker.text} marker has no chip padding`);
+    assert.equal(marker.flower?.src, 'assets/kyrolll-logo.png?v=2', `${marker.text} marker carries the flower logo`);
+    assert.equal(marker.flower?.animation, 'yxFlowerSpin', `${marker.text} marker flower turns`);
+  }
   assert.match(view.subscribe.label, /SUBSCRIBE TO CALENDAR/i, 'the view carries its dedicated subscribe action');
   assert.equal(view.subscribe.expanded, 'false');
 
@@ -878,6 +936,7 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
     const feed = document.querySelector('.yx-calendar-sync__feed-dot');
     const rail = document.querySelector('.yx-calendar-sync__rail-dot');
     const steps = [...document.querySelectorAll('.yx-calendar-sync__step')];
+    const markFlower = document.querySelector('.yx-cal__mark-flower');
     return {
       stepAnimation: getComputedStyle(step).animationName,
       stepOpacities: steps.map((node) => getComputedStyle(node).opacity),
@@ -887,6 +946,8 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
       pulseOpacity: getComputedStyle(pulse).opacity,
       feedAnimation: getComputedStyle(feed).animationName,
       railDisplay: getComputedStyle(rail).display,
+      markFlowerPresent: !!markFlower,
+      markFlowerAnimation: markFlower && getComputedStyle(markFlower).animationName,
     };
   });
   assert.equal(still.stepAnimation, 'none', 'reduced motion stops the setup-step walkthrough');
@@ -897,6 +958,8 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
   assert.equal(still.pulseOpacity, '1', 'reduced motion leaves the pulse dot visible');
   assert.equal(still.feedAnimation, 'none', 'reduced motion stops the feed dot pulse');
   assert.equal(still.railDisplay, 'none', 'reduced motion removes the travelling rail');
+  assert.equal(still.markFlowerPresent, true, 'the month grid carries a marker flower');
+  assert.equal(still.markFlowerAnimation, 'none', 'reduced motion holds the calendar marker flower still');
   for (const failure of reduced.errors) assert.fail(`reduced page error: ${failure}`);
   await reduced.context.close();
 
@@ -907,6 +970,159 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
     assert.match(html, /class="site-nav__link site-nav__calendar" href="index\.html\?view=calendar"/,
       'the calendar nav item reaches the calendar view on every page');
     assert.match(html, /calendar-modal\.js\?v=\d+/, 'every page loads the calendar modal script');
+  }
+});
+
+test('the January 2027 month grid stays pure and contained on desktop and phone', async () => {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    const { context, page, errors } = await openHome({ viewport, now: '2026-12-25T12:00:00Z' });
+    await page.locator('.site-nav__calendar').click();
+    await page.waitForSelector('#yx-calendar:not([hidden])');
+    await page.locator('[data-yx-calendar-next]').click();
+    const grid = await page.evaluate(() => {
+      const rect = (node) => {
+        const box = node.getBoundingClientRect();
+        return { left: box.left, top: box.top, right: box.right, bottom: box.bottom, width: box.width, height: box.height };
+      };
+      const overlaps = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+        Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+      const gridNode = document.querySelector('.yx-cal__grid');
+      const cells = [...gridNode.children];
+      const inside = cells.filter((cell) => !cell.classList.contains('is-outside'));
+      const firstInsideIndex = cells.findIndex((cell) => !cell.classList.contains('is-outside'));
+      const firstDay = document.querySelector('[data-yx-calendar-day="2027-01-01"]');
+      const secondDay = cells[firstInsideIndex + 1];
+      const mark = firstDay?.querySelector('.yx-cal__mark');
+      const markStyle = mark && getComputedStyle(mark);
+      const flower = mark?.querySelector('.yx-cal__mark-flower');
+      const label = mark?.querySelector('.yx-cal__mark-label');
+      const labelLines = (() => {
+        if (!label || !label.firstChild) return [];
+        const range = document.createRange();
+        const lines = [];
+        let top = null;
+        let text = '';
+        for (let i = 0; i < label.firstChild.length; i += 1) {
+          range.setStart(label.firstChild, i);
+          range.setEnd(label.firstChild, i + 1);
+          const box = range.getBoundingClientRect();
+          if (top !== null && Math.abs(box.top - top) > 1) {
+            lines.push(text);
+            text = '';
+          }
+          text += label.firstChild.data[i];
+          top = box.top;
+        }
+        lines.push(text);
+        return lines;
+      })();
+      const dayOneRect = rect(firstDay);
+      const dayTwoRect = secondDay ? rect(secondDay) : null;
+      const num1 = firstDay?.querySelector('.yx-cal__num');
+      const num2 = secondDay?.querySelector('.yx-cal__num');
+      const markRect = mark ? rect(mark) : null;
+      const num1Rect = num1 ? rect(num1) : null;
+      const num2Rect = num2 ? rect(num2) : null;
+      const gridRect = rect(gridNode);
+      const insideRects = inside.map(rect);
+      const numRects = inside.map((cell) => cell.querySelector('.yx-cal__num')).filter(Boolean).map(rect);
+      let cellOverlaps = 0;
+      let numOverlaps = 0;
+      for (let i = 0; i < insideRects.length; i += 1) {
+        for (let j = i + 1; j < insideRects.length; j += 1) {
+          if (overlaps(insideRects[i], insideRects[j])) cellOverlaps += 1;
+        }
+      }
+      for (let i = 0; i < numRects.length; i += 1) {
+        for (let j = i + 1; j < numRects.length; j += 1) {
+          if (overlaps(numRects[i], numRects[j])) numOverlaps += 1;
+        }
+      }
+      return {
+        cellCount: cells.length,
+        outsideCount: cells.length - inside.length,
+        leading: cells.slice(0, firstInsideIndex).map((cell) => ({
+          text: cell.textContent.trim(),
+          hidden: cell.getAttribute('aria-hidden'),
+          nums: cell.querySelectorAll('.yx-cal__num').length,
+          marks: cell.querySelectorAll('.yx-cal__mark').length,
+        })),
+        trailingCount: cells.length - 1 - cells.indexOf(inside[inside.length - 1]),
+        numbers: inside.map((cell) => cell.querySelector('.yx-cal__num')?.textContent),
+        firstDayKey: firstDay?.getAttribute('data-yx-calendar-day'),
+        secondDayNumber: secondDay?.querySelector('.yx-cal__num')?.textContent,
+        firstDayIndex: cells.indexOf(firstDay),
+        secondDayIndex: cells.indexOf(secondDay),
+        cellOverlaps,
+        numOverlaps,
+        numOverlap12: num1Rect && num2Rect ? overlaps(num1Rect, num2Rect) : null,
+        dayOverlap12: overlaps(dayOneRect, dayTwoRect),
+        markBelowDayOne: markRect && num1Rect ? markRect.top >= num1Rect.bottom : null,
+        markInsideCell: markRect ? markRect.left >= dayOneRect.left - 0.5 && markRect.right <= dayOneRect.right + 0.5 &&
+          markRect.top >= dayOneRect.top - 0.5 && markRect.bottom <= dayOneRect.bottom + 0.5 : null,
+        markFrame: markStyle && {
+          background: markStyle.backgroundColor,
+          borderWidth: markStyle.borderTopWidth,
+          borderStyle: markStyle.borderTopStyle,
+          boxShadow: markStyle.boxShadow,
+          padding: markStyle.padding,
+        },
+        markText: mark?.textContent.trim(),
+        flower: flower && {
+          src: flower.getAttribute('src'),
+          animation: getComputedStyle(flower).animationName,
+          width: Math.round(rect(flower).width),
+          height: Math.round(rect(flower).height),
+        },
+        labelLines,
+        cellsContained: inside.every((cell) => {
+          const box = rect(cell);
+          return box.left >= gridRect.left - 0.5 && box.right <= gridRect.right + 0.5 &&
+            cell.scrollHeight <= cell.clientHeight + 1 && cell.scrollWidth <= cell.clientWidth + 1;
+        }),
+        gridOverflow: gridNode.scrollWidth - gridNode.clientWidth,
+        docOverflow: document.documentElement.scrollWidth - window.innerWidth,
+      };
+    });
+    const tag = `${viewport.width}px`;
+    assert.equal(grid.cellCount, 42, `${tag}: January 2027 spans six full weeks`);
+    assert.equal(grid.outsideCount, 11, `${tag}: January keeps five leading and six trailing blank slots`);
+    assert.equal(grid.leading.length, 5, `${tag}: Jan 1 is Friday, leaving Sun–Thu blank`);
+    assert.ok(grid.leading.every((item) => item.text === '' && item.hidden === 'true' &&
+      item.nums === 0 && item.marks === 0),
+    `${tag}: leading blanks carry no adjacent-month numbers or marks`);
+    assert.equal(grid.trailingCount, 6, `${tag}: trailing blanks complete the last week`);
+    assert.deepEqual(grid.numbers, [...Array(31)].map((_, index) => String(index + 1).padStart(2, '0')),
+      `${tag}: every January day 01–31 renders exactly once`);
+    assert.equal(grid.firstDayKey, '2027-01-01');
+    assert.equal(grid.secondDayNumber, '02');
+    assert.equal(grid.firstDayIndex, 5, `${tag}: Jan 1 sits in the Friday column after five leading blanks`);
+    assert.equal(grid.secondDayIndex, 6, `${tag}: Jan 2 sits in the Saturday column`);
+    assert.equal(grid.cellOverlaps, 0, `${tag}: no day cell overlaps another`);
+    assert.equal(grid.numOverlaps, 0, `${tag}: no day number overlaps another`);
+    assert.equal(grid.numOverlap12, false, `${tag}: the 01 and 02 numbers never overlap`);
+    assert.equal(grid.dayOverlap12, false, `${tag}: the 01 and 02 cells never overlap`);
+    assert.equal(grid.markBelowDayOne, true, `${tag}: the marker sits below the 01 number`);
+    assert.equal(grid.markInsideCell, true, `${tag}: NOT A FOLLOWER. fits inside its day cell without clipping`);
+    assert.deepEqual(grid.markFrame, {
+      background: 'rgba(0, 0, 0, 0)',
+      borderWidth: '0px',
+      borderStyle: 'none',
+      boxShadow: 'none',
+      padding: '0px',
+    }, `${tag}: the Jan 1 marker is frameless`);
+    assert.equal(grid.markText, 'NOT A FOLLOWER.');
+    assert.equal(grid.flower?.src, 'assets/kyrolll-logo.png?v=2', `${tag}: the Jan 1 marker carries the flower logo`);
+    assert.equal(grid.flower?.animation, 'yxFlowerSpin', `${tag}: the Jan 1 marker flower turns`);
+    assert.ok(grid.flower.width >= 8 && grid.flower.height >= 8, `${tag}: the marker flower stays visible`);
+    assert.equal(grid.labelLines.join(''), 'NOT A FOLLOWER.', `${tag}: the Jan 1 label stays whole`);
+    assert.ok(grid.labelLines.length <= 2 && grid.labelLines.at(-1).trim().length > 1,
+      `${tag}: NOT A FOLLOWER. wraps cleanly without orphaning its period`);
+    assert.equal(grid.cellsContained, true, `${tag}: every January cell contains its contents`);
+    assert.equal(grid.gridOverflow, 0, `${tag}: the month grid never scrolls sideways`);
+    assert.equal(grid.docOverflow, 0, `${tag}: the page never scrolls sideways`);
+    for (const failure of errors) assert.fail(`${tag} page error: ${failure}`);
+    await context.close();
   }
 });
 
