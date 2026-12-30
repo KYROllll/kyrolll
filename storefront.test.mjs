@@ -333,6 +333,7 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
           background: style.backgroundColor,
           pattern: style.backgroundImage,
           border: style.borderRightColor,
+          borderBottom: style.borderBottomColor,
           pointerEvents: style.pointerEvents,
         };
       }),
@@ -404,9 +405,13 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
   assert.match(view.mask.text, /29 .*MASK/, 'MASK carries its release day and name');
   assert.ok(view.outside.length >= 4, 'the December grid still reserves its trailing/leading out-of-month cells');
   assert.ok(view.outside.every((item) => item.text === '' && item.nums === 0 && item.marks === 0 &&
-    item.hidden === 'true' && item.background === 'rgba(0, 0, 0, 0)' && item.pattern === 'none' &&
-    item.border === 'rgba(0, 0, 0, 0)' && item.pointerEvents === 'none'),
-  'out-of-month cells are fully blank: no adjacent-month day numbers, hatch, borders or drop marks');
+    item.hidden === 'true' && item.pointerEvents === 'none'),
+  'out-of-month cells carry no adjacent-month day numbers, labels or drop marks');
+  assert.ok(view.outside.every((item) => item.background === 'rgb(3, 3, 3)' &&
+    /^repeating-linear-gradient\(/.test(item.pattern) &&
+    item.pattern.includes('rgba(255, 255, 255, 0.035)') && item.pattern.includes('7px') &&
+    item.border === 'rgb(18, 18, 18)' && item.borderBottom === 'rgb(18, 18, 18)'),
+  'out-of-month cells wear the subtle dark diagonal hatch and muted hairline frame');
   assert.deepEqual(view.maskMark && {
     text: view.maskMark.text,
     background: view.maskMark.background,
@@ -1057,6 +1062,27 @@ test('the January 2027 month grid stays pure and contained on desktop and phone'
           marks: cell.querySelectorAll('.yx-cal__mark').length,
         })),
         trailingCount: cells.length - 1 - cells.indexOf(inside[inside.length - 1]),
+        outsideTreatment: cells.filter((cell) => cell.classList.contains('is-outside')).map((cell) => {
+          const style = getComputedStyle(cell);
+          const box = rect(cell);
+          return {
+            text: cell.textContent.trim(),
+            nums: cell.querySelectorAll('.yx-cal__num').length,
+            marks: cell.querySelectorAll('.yx-cal__mark').length,
+            background: style.backgroundColor,
+            pattern: style.backgroundImage,
+            borderRight: style.borderRightColor,
+            borderBottom: style.borderBottomColor,
+            pointerEvents: style.pointerEvents,
+            width: box.width,
+            height: box.height,
+            clipped: cell.scrollHeight > cell.clientHeight + 1 || cell.scrollWidth > cell.clientWidth + 1,
+          };
+        }),
+        insideTreatment: inside.map((cell) => {
+          const style = getComputedStyle(cell);
+          return { background: style.backgroundColor, pattern: style.backgroundImage };
+        }),
         numbers: inside.map((cell) => cell.querySelector('.yx-cal__num')?.textContent),
         firstDayKey: firstDay?.getAttribute('data-yx-calendar-day'),
         secondDayNumber: secondDay?.querySelector('.yx-cal__num')?.textContent,
@@ -1117,6 +1143,15 @@ test('the January 2027 month grid stays pure and contained on desktop and phone'
       item.nums === 0 && item.marks === 0),
     `${tag}: leading blanks carry no adjacent-month numbers or marks`);
     assert.equal(grid.trailingCount, 6, `${tag}: trailing blanks complete the last week`);
+    assert.equal(grid.outsideTreatment.length, 11, `${tag}: every out-of-month cell is covered by the hatch audit`);
+    assert.ok(grid.outsideTreatment.every((item) => item.text === '' && item.nums === 0 && item.marks === 0 &&
+      item.background === 'rgb(3, 3, 3)' && /^repeating-linear-gradient\(/.test(item.pattern) &&
+      item.pattern.includes('rgba(255, 255, 255, 0.035)') && item.pattern.includes('7px') &&
+      item.borderRight === 'rgb(18, 18, 18)' && item.borderBottom === 'rgb(18, 18, 18)' &&
+      item.pointerEvents === 'none' && item.width > 0 && item.height > 0 && !item.clipped),
+    `${tag}: all out-of-month cells wear the same subtle diagonal hatch and muted hairline frame, with no numbers or labels`);
+    assert.ok(grid.insideTreatment.every((item) => item.background === 'rgb(6, 6, 6)' && item.pattern === 'none'),
+      `${tag}: in-month cells stay solid without the out-of-month hatch`);
     assert.deepEqual(grid.numbers, [...Array(31)].map((_, index) => String(index + 1).padStart(2, '0')),
       `${tag}: every January day 01–31 renders exactly once`);
     assert.equal(grid.firstDayKey, '2027-01-01');

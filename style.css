@@ -3207,11 +3207,17 @@ button.yx-cal__cell:focus-visible {
   outline: none;
 }
 .yx-cal__cell.is-outside {
-  background: transparent;
-  background-image: none;
+  background-color: #030303;
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(255, 255, 255, .035) 0,
+    rgba(255, 255, 255, .035) 1px,
+    transparent 1px,
+    transparent 7px
+  );
   color: transparent;
-  border-right-color: transparent;
-  border-bottom-color: transparent;
+  border-right-color: #121212;
+  border-bottom-color: #121212;
   pointer-events: none;
 }
 .yx-cal__cell.has-drops .yx-cal__num { color: #ffffff; }

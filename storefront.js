@@ -502,8 +502,8 @@
         })
         .join("");
       const number = pad2(date.getUTCDate());
-      /* Out-of-month cells stay blank: no adjacent-month day numbers, no
-         hatch and no drop marks, so December only ever reads as December. */
+      /* Out-of-month cells stay blank: the stylesheet gives them a faint
+         dark hatch frame, but never adjacent-month numbers or drop marks. */
       const body = outside
         ? ""
         : `<span class="yx-cal__num">${number}</span>` +
