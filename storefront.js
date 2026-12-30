@@ -500,8 +500,12 @@
         })
         .join("");
       const number = pad2(date.getUTCDate());
-      const body = `<span class="yx-cal__num">${number}</span>` +
-        (marks ? `<span class="yx-cal__marks">${marks}</span>` : "");
+      /* Out-of-month cells stay blank: no adjacent-month day numbers, no
+         hatch and no drop marks, so December only ever reads as December. */
+      const body = outside
+        ? ""
+        : `<span class="yx-cal__num">${number}</span>` +
+          (marks ? `<span class="yx-cal__marks">${marks}</span>` : "");
       if (!outside && dayEntries.length) {
         const names = dayEntries.map(calendarEntryName).join(", ");
         const countLabel = dayEntries.length === 1 ? "1 DROP" : `${dayEntries.length} DROPS`;
@@ -676,33 +680,69 @@
      and a small translate, and closing waits for the height transition before
      `hidden` returns so there is no snap or scroll jump in the focused sheet. */
   const CAL_SUB_FALLBACK_MS = 520;
-  /* Once the chooser has unfolded, bring its setup guide into view inside the
-     focus sheet's own scroll body. The page itself is fixed, so `window.scrollY`
-     never moves; the scroller eases with the browser's smooth curve, or lands
-     directly under reduced motion. */
-  function revealCalendarSub(panel) {
-    if (!panel) return;
-    const target = panel.querySelector(".yx-calendar-sync") || panel;
+  /* Bring the chooser's setup guide into view inside the focus sheet's own
+     scroll body. The page itself is fixed, so `window.scrollY` never moves. */
+  function calendarScroller(panel) {
     let scroller = panel.parentElement;
     while (scroller && scroller !== document.body && scroller !== document.documentElement) {
       const style = window.getComputedStyle(scroller);
-      if (/(auto|scroll)/.test(style.overflowY) && scroller.scrollHeight > scroller.clientHeight + 1) break;
+      if (/(auto|scroll)/.test(style.overflowY)) return scroller;
       scroller = scroller.parentElement;
     }
-    const behavior = reduced.matches ? "auto" : "smooth";
-    if (!scroller || scroller === document.body || scroller === document.documentElement) {
-      target.scrollIntoView({ block: "nearest", inline: "nearest", behavior });
-      return;
-    }
+    return null;
+  }
+  function calendarRevealOffset(panel) {
+    const target = panel.querySelector(".yx-calendar-sync") || panel;
+    const scroller = calendarScroller(panel);
+    if (!scroller) return { target, scroller: null, fullyVisible: false, top: 0 };
     const box = scroller.getBoundingClientRect();
     const targetBox = target.getBoundingClientRect();
     const maxTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
-    const desired = Math.max(0, Math.min(maxTop, scroller.scrollTop + targetBox.top - box.top - 8));
-    if (Math.abs(desired - scroller.scrollTop) < 2) return;
-    scroller.scrollTo({ top: desired, behavior });
+    const fullyVisible = targetBox.top >= box.top + 8 && targetBox.bottom <= box.bottom - 8;
+    const top = Math.max(0, Math.min(maxTop, scroller.scrollTop + targetBox.top - box.top - 8));
+    return { target, scroller, fullyVisible, top };
+  }
+  function stopCalendarReveal(panel) {
+    if (!panel || !panel.__calendarRevealFrame) return;
+    window.cancelAnimationFrame(panel.__calendarRevealFrame);
+    panel.__calendarRevealFrame = 0;
+  }
+  function revealCalendarSub(panel) {
+    if (!panel) return;
+    const { target, scroller, fullyVisible, top } = calendarRevealOffset(panel);
+    const behavior = reduced.matches ? "auto" : "smooth";
+    if (!scroller) {
+      target.scrollIntoView({ block: "nearest", inline: "nearest", behavior });
+      return;
+    }
+    if (fullyVisible || Math.abs(top - scroller.scrollTop) < 2) return;
+    scroller.scrollTo({ top, behavior });
+  }
+  /* The panel grows from height 0, so the focus sheet only gains scroll range
+     while the transition runs. A native smooth scroll issued at the click is
+     clamped to nothing and only lands after the expansion. Following the
+     measured target each frame moves the sheet with the panel itself, so the
+     reveal starts immediately and stays smooth; reduced motion skips this. */
+  function followCalendarReveal(panel) {
+    if (!panel) return;
+    stopCalendarReveal(panel);
+    if (reduced.matches) return;
+    const step = () => {
+      panel.__calendarRevealFrame = 0;
+      if (panel.hidden || !panel.classList.contains("is-open")) return;
+      const { scroller, fullyVisible, top } = calendarRevealOffset(panel);
+      if (scroller && !fullyVisible && Math.abs(top - scroller.scrollTop) > 0.5) {
+        scroller.scrollTop = top;
+      }
+      if (panel.style.height !== "auto") {
+        panel.__calendarRevealFrame = window.requestAnimationFrame(step);
+      }
+    };
+    panel.__calendarRevealFrame = window.requestAnimationFrame(step);
   }
   function setCalendarSub(panel, open) {
     if (!panel) return;
+    stopCalendarReveal(panel);
     window.clearTimeout(panel.__calendarTimer);
     panel.__calendarTimer = 0;
     if (panel.__calendarEnd) {
@@ -710,6 +750,7 @@
       panel.__calendarEnd = null;
     }
     const finish = () => {
+      stopCalendarReveal(panel);
       if (open) {
         if (panel.classList.contains("is-open")) {
           panel.style.height = "auto";
@@ -737,6 +778,7 @@
       void panel.offsetHeight;
       panel.classList.add("is-open");
       panel.style.height = panel.scrollHeight + "px";
+      followCalendarReveal(panel);
     } else {
       if (panel.hidden) return;
       panel.inert = true;

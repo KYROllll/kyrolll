@@ -271,6 +271,9 @@ test("the Worker serves calendar.ics with calendar headers and balanced caching"
   assert.match(allBody, /BEGIN:VTIMEZONE/);
   assert.match(allBody, /TZID:Asia\/Jerusalem/);
   assert.match(allBody, /UID:kyrolll-meltdown@kyrolll\.store/);
+  assert.match(allBody, /UID:kyrolll-mask@kyrolll\.store/);
+  assert.match(allBody, /DTSTART;TZID=Asia\/Jerusalem:20261229T210000/, "MASK is a valid TZID event");
+  assert.match(allBody, /UID:kyrolll-not-a-follower@kyrolll\.store/);
   assert.match(allBody, /DTSTART;TZID=Asia\/Jerusalem:20270101T210000/, "NOT A FOLLOWER. is a valid TZID event");
   assert.match(allBody, /BEGIN:VALARM/);
   assert.match(allBody, /TRIGGER:-PT15M/);

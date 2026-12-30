@@ -256,14 +256,52 @@ function beatCalendarHTML(beat) {
 /* Measured height/opacity/translate open and close for the legacy beat card
    calendar chooser, matching the archive focus sheet. */
 var CAL_SUB_FALLBACK_MS = 520;
+function stopBeatCalendarReveal(panel) {
+  if (!panel || !panel.__calendarRevealFrame) return;
+  window.cancelAnimationFrame(panel.__calendarRevealFrame);
+  panel.__calendarRevealFrame = 0;
+}
+function beatCalendarRevealTop(panel) {
+  var target = panel.querySelector(".yx-calendar-sync") || panel;
+  var rect = target.getBoundingClientRect();
+  var viewport = window.innerHeight || document.documentElement.clientHeight;
+  var maxScroll = Math.max(0,
+    Math.max(document.documentElement.scrollHeight, document.body.scrollHeight) - viewport);
+  var fullyVisible = rect.top >= 8 && rect.bottom <= viewport - 8;
+  var top = Math.max(0, Math.min(maxScroll, window.scrollY + rect.top - 8));
+  return { target: target, rect: rect, fullyVisible: fullyVisible, top: top };
+}
 function revealBeatCalendarPanel(panel) {
   if (!panel) return;
-  var target = panel.querySelector(".yx-calendar-sync") || panel;
   var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: reduced ? "auto" : "smooth" });
+  var spot = beatCalendarRevealTop(panel);
+  if (!spot.fullyVisible) {
+    window.scrollTo({ top: spot.top, behavior: reduced ? "auto" : "smooth" });
+  }
+}
+/* The beat card also expands from height 0, so follow the growing page with
+   the expansion itself instead of waiting for the transition to end. */
+function followBeatCalendarReveal(panel) {
+  if (!panel) return;
+  stopBeatCalendarReveal(panel);
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduced) return;
+  var step = function () {
+    panel.__calendarRevealFrame = 0;
+    if (panel.hidden || !panel.classList.contains("is-open")) return;
+    var spot = beatCalendarRevealTop(panel);
+    if (!spot.fullyVisible && Math.abs(spot.top - window.scrollY) > 0.5) {
+      window.scrollTo(0, spot.top);
+    }
+    if (panel.style.height !== "auto") {
+      panel.__calendarRevealFrame = window.requestAnimationFrame(step);
+    }
+  };
+  panel.__calendarRevealFrame = window.requestAnimationFrame(step);
 }
 function setBeatCalendarPanel(panel, open) {
   if (!panel) return;
+  stopBeatCalendarReveal(panel);
   window.clearTimeout(panel.__calendarTimer);
   panel.__calendarTimer = 0;
   if (panel.__calendarEnd) {
@@ -272,6 +310,7 @@ function setBeatCalendarPanel(panel, open) {
   }
   var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var finish = function () {
+    stopBeatCalendarReveal(panel);
     if (open) {
       if (panel.classList.contains("is-open")) {
         panel.style.height = "auto";
@@ -299,6 +338,7 @@ function setBeatCalendarPanel(panel, open) {
     void panel.offsetHeight;
     panel.classList.add("is-open");
     panel.style.height = panel.scrollHeight + "px";
+    followBeatCalendarReveal(panel);
   } else {
     if (panel.hidden) return;
     panel.inert = true;

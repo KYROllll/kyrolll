@@ -3206,13 +3206,13 @@ button.yx-cal__cell:focus-visible {
   outline: none;
 }
 .yx-cal__cell.is-outside {
-  background-color: #020202;
-  background-image: repeating-linear-gradient(135deg, transparent 0 7px, rgba(255, 255, 255, .022) 7px 8px);
-  color: #2e2e2e;
-  border-right-color: #121212;
-  border-bottom-color: #121212;
+  background: transparent;
+  background-image: none;
+  color: transparent;
+  border-right-color: transparent;
+  border-bottom-color: transparent;
+  pointer-events: none;
 }
-.yx-cal__cell.is-outside .yx-cal__num { color: #2e2e2e; }
 .yx-cal__cell.has-drops .yx-cal__num { color: #ffffff; }
 .yx-cal__cell.is-today .yx-cal__num {
   display: inline-flex;
@@ -3266,9 +3266,9 @@ button.yx-cal__cell:focus-visible {
 }
 .yx-cal__mark.is-pending {
   border-color: #ffffff;
-  background: #f2f2f2;
-  color: #050505;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, .18);
+  background: #0b0b0b;
+  color: #ffffff;
+  box-shadow: none;
 }
 .yx-cal__mark.is-locked {
   border-color: #3a3a3a;
@@ -3358,10 +3358,10 @@ button.yx-cal__cell:focus-visible {
 }
 .yx-cal-card.is-pending {
   border-color: #ffffff;
-  background: #0b0b0b;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08);
+  background: #070707;
+  box-shadow: none;
 }
-.yx-cal-card.is-pending .yx-cal-card__date { border-bottom-color: #3a3a3a; }
+.yx-cal-card.is-pending .yx-cal-card__date { border-bottom-color: #333333; }
 .yx-cal-card__media {
   grid-area: media;
   position: relative;
@@ -3471,12 +3471,19 @@ button.yx-cal__cell:focus-visible {
 .yx-cal-card__status.is-live { border-color: #ffffff; color: #ffffff; }
 .yx-cal-card.is-pending .yx-cal-card__status.is-pending {
   border-color: #ffffff;
-  background: #f2f2f2;
-  color: #050505;
+  background: #0b0b0b;
+  color: #ffffff;
   font-weight: 700;
 }
+.yx-cal-card.is-pending .yx-cal-card__status.is-pending::before {
+  content: "";
+  flex: none;
+  width: 4px;
+  height: 4px;
+  background: #ffffff;
+}
 .yx-cal-card.is-pending .yx-cal-card__status.is-pending b {
-  color: #050505;
+  color: #ffffff;
   font-weight: 700;
 }
 .yx-cal-card__name {
