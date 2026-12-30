@@ -974,7 +974,9 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
 });
 
 test('the January 2027 month grid stays pure and contained on desktop and phone', async () => {
-  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  assert.equal(new Date(Date.UTC(2027, 0, 1)).getUTCDay(), 5,
+    'Jan 1 2027 is Friday (Sunday=0), so a Sunday-first grid leaves Sun–Thu blank');
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 844 }]) {
     const { context, page, errors } = await openHome({ viewport, now: '2026-12-25T12:00:00Z' });
     await page.locator('.site-nav__calendar').click();
     await page.waitForSelector('#yx-calendar:not([hidden])');
@@ -1026,6 +1028,12 @@ test('the January 2027 month grid stays pure and contained on desktop and phone'
       const gridRect = rect(gridNode);
       const insideRects = inside.map(rect);
       const numRects = inside.map((cell) => cell.querySelector('.yx-cal__num')).filter(Boolean).map(rect);
+      const lastRowStart = cells.length - 7;
+      const lastRow = cells.slice(lastRowStart);
+      const day31 = inside[inside.length - 1];
+      const day31Num = day31?.querySelector('.yx-cal__num');
+      const day31Rect = day31 ? rect(day31) : null;
+      const day31NumRect = day31Num ? rect(day31Num) : null;
       let cellOverlaps = 0;
       let numOverlaps = 0;
       for (let i = 0; i < insideRects.length; i += 1) {
@@ -1039,6 +1047,7 @@ test('the January 2027 month grid stays pure and contained on desktop and phone'
         }
       }
       return {
+        weekdays: [...document.querySelectorAll('.yx-cal__weekdays span')].map((node) => node.textContent.trim()),
         cellCount: cells.length,
         outsideCount: cells.length - inside.length,
         leading: cells.slice(0, firstInsideIndex).map((cell) => ({
@@ -1053,6 +1062,20 @@ test('the January 2027 month grid stays pure and contained on desktop and phone'
         secondDayNumber: secondDay?.querySelector('.yx-cal__num')?.textContent,
         firstDayIndex: cells.indexOf(firstDay),
         secondDayIndex: cells.indexOf(secondDay),
+        day31: day31 && {
+          text: day31Num?.textContent,
+          visible: day31Rect.width > 0 && day31Rect.height > 0,
+          clipped: day31.scrollHeight > day31.clientHeight + 1 || day31.scrollWidth > day31.clientWidth + 1,
+          inGrid: day31Rect.left >= gridRect.left - 0.5 && day31Rect.right <= gridRect.right + 0.5 &&
+            day31Rect.top >= gridRect.top - 0.5 && day31Rect.bottom <= gridRect.bottom + 0.5,
+          rowStartIndex: lastRow.findIndex((cell) => !cell.classList.contains('is-outside')),
+          rowInsideNumbers: lastRow.filter((cell) => !cell.classList.contains('is-outside'))
+            .map((cell) => cell.querySelector('.yx-cal__num')?.textContent),
+          sameHeight: Math.abs(day31Rect.height - insideRects[0].height) <= 0.5,
+          sameWidth: Math.abs(day31Rect.width - insideRects[0].width) <= 0.5,
+          numInsideCell: day31NumRect.left >= day31Rect.left - 0.5 && day31NumRect.right <= day31Rect.right + 0.5 &&
+            day31NumRect.top >= day31Rect.top - 0.5 && day31NumRect.bottom <= day31Rect.bottom + 0.5,
+        },
         cellOverlaps,
         numOverlaps,
         numOverlap12: num1Rect && num2Rect ? overlaps(num1Rect, num2Rect) : null,
@@ -1085,6 +1108,8 @@ test('the January 2027 month grid stays pure and contained on desktop and phone'
       };
     });
     const tag = `${viewport.width}px`;
+    assert.deepEqual(grid.weekdays, ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'],
+      `${tag}: the grid columns run Sunday through Saturday`);
     assert.equal(grid.cellCount, 42, `${tag}: January 2027 spans six full weeks`);
     assert.equal(grid.outsideCount, 11, `${tag}: January keeps five leading and six trailing blank slots`);
     assert.equal(grid.leading.length, 5, `${tag}: Jan 1 is Friday, leaving Sun–Thu blank`);
@@ -1098,6 +1123,17 @@ test('the January 2027 month grid stays pure and contained on desktop and phone'
     assert.equal(grid.secondDayNumber, '02');
     assert.equal(grid.firstDayIndex, 5, `${tag}: Jan 1 sits in the Friday column after five leading blanks`);
     assert.equal(grid.secondDayIndex, 6, `${tag}: Jan 2 sits in the Saturday column`);
+    assert.deepEqual(grid.day31, {
+      text: '31',
+      visible: true,
+      clipped: false,
+      inGrid: true,
+      rowStartIndex: 0,
+      rowInsideNumbers: ['31'],
+      sameHeight: true,
+      sameWidth: true,
+      numInsideCell: true,
+    }, `${tag}: the sixth-row 31 stays whole in the Sunday column with six blank trailing slots`);
     assert.equal(grid.cellOverlaps, 0, `${tag}: no day cell overlaps another`);
     assert.equal(grid.numOverlaps, 0, `${tag}: no day number overlaps another`);
     assert.equal(grid.numOverlap12, false, `${tag}: the 01 and 02 numbers never overlap`);
@@ -1114,7 +1150,7 @@ test('the January 2027 month grid stays pure and contained on desktop and phone'
     assert.equal(grid.markText, 'NOT A FOLLOWER.');
     assert.equal(grid.flower?.src, 'assets/kyrolll-logo.png?v=2', `${tag}: the Jan 1 marker carries the flower logo`);
     assert.equal(grid.flower?.animation, 'yxFlowerSpin', `${tag}: the Jan 1 marker flower turns`);
-    assert.ok(grid.flower.width >= 8 && grid.flower.height >= 8, `${tag}: the marker flower stays visible`);
+    assert.ok(grid.flower.width >= 7 && grid.flower.height >= 7, `${tag}: the marker flower stays visible`);
     assert.equal(grid.labelLines.join(''), 'NOT A FOLLOWER.', `${tag}: the Jan 1 label stays whole`);
     assert.ok(grid.labelLines.length <= 2 && grid.labelLines.at(-1).trim().length > 1,
       `${tag}: NOT A FOLLOWER. wraps cleanly without orphaning its period`);

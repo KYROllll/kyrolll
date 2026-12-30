@@ -3535,6 +3535,11 @@ button.yx-cal__cell:focus-visible {
   .yx-calendar__filters { width: 100%; }
   .yx-calendar__filter { flex: 1 1 0; padding: 0 10px; }
 }
+@media (max-width: 380px) {
+  .yx-cal__cell { padding-left: 3px; padding-right: 3px; }
+  .yx-cal__mark { font-size: 5.5px; line-height: 8px; letter-spacing: 0; }
+  .yx-cal__mark-flower { width: 7px; height: 7px; margin-right: 2px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .yx-cal,
   .yx-cal-day,
