@@ -24,6 +24,7 @@ import {
   CALENDAR_CACHE_CONTROL,
   CALENDAR_PATH,
   buildCalendar,
+  calendarModifiedAt,
   normalizeChannel
 } from "./calendar.js";
 
@@ -33,8 +34,30 @@ const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET, HEAD, OPTIONS",
   "access-control-allow-headers": "Range",
-  "access-control-expose-headers": "Content-Length, Content-Range, Content-Disposition"
+  "access-control-expose-headers": "Content-Length, Content-Range, Content-Disposition, ETag, Last-Modified"
 };
+
+/* Deterministic 64-bit-ish hash (two FNV-1a lanes) for a stable ETag without
+   depending on Node's crypto module. */
+function hashFeed(text) {
+  const bytes = new TextEncoder().encode(text);
+  let a = 2166136261;
+  let b = 2166136261 ^ 0x9e3779b9;
+  for (let i = 0; i < bytes.length; i += 1) {
+    a = Math.imul(a ^ bytes[i], 16777619);
+    b = Math.imul(b ^ (bytes[i] + i), 16777619);
+  }
+  return (a >>> 0).toString(16).padStart(8, "0") + (b >>> 0).toString(16).padStart(8, "0");
+}
+
+function etagMatches(header, etag) {
+  if (!header) return false;
+  return String(header).split(",").some((part) => {
+    const tag = part.trim();
+    if (tag === "*") return true;
+    return tag.replace(/^W\//, "") === etag;
+  });
+}
 
 function dispositionName(raw) {
   return String(raw || "")
@@ -79,12 +102,33 @@ function calendarResponse(request, url) {
       }
     });
   }
-  const body = buildCalendar({ channel, now: Date.now() });
+  const body = buildCalendar({ channel });
+  const etag = '"' + hashFeed(body) + '"';
+  const modifiedAt = calendarModifiedAt({ channel });
+  const lastModified = new Date(modifiedAt).toUTCString();
+  const notModified = etagMatches(request.headers.get("if-none-match"), etag) ||
+    (!request.headers.get("if-none-match") && (() => {
+      const since = Date.parse(request.headers.get("if-modified-since") || "");
+      return Number.isFinite(since) && modifiedAt <= since + 999;
+    })());
+  if (notModified) {
+    return new Response(null, {
+      status: 304,
+      headers: {
+        ...CORS,
+        etag,
+        "cache-control": CALENDAR_CACHE_CONTROL,
+        "last-modified": lastModified
+      }
+    });
+  }
   const headers = {
     ...CORS,
     "content-type": "text/calendar; charset=utf-8",
     "content-disposition": 'inline; filename="kyrolll-calendar.ics"',
     "cache-control": CALENDAR_CACHE_CONTROL,
+    "last-modified": lastModified,
+    etag,
     "x-content-type-options": "nosniff"
   };
   return new Response(request.method === "HEAD" ? null : body, { status: 200, headers });

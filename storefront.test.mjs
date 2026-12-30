@@ -323,6 +323,32 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
       soul: cell('2026-12-12'),
       meltdown: cell('2026-12-25'),
       mask: cell('2026-12-29'),
+      outside: [...document.querySelectorAll('.yx-cal__cell.is-outside')].map((node) => {
+        const style = getComputedStyle(node);
+        const num = node.querySelector('.yx-cal__num');
+        return {
+          key: node.textContent.replace(/\s+/g, ' ').trim(),
+          marks: node.querySelectorAll('.yx-cal__mark').length,
+          hidden: node.getAttribute('aria-hidden'),
+          background: style.backgroundColor,
+          color: style.color,
+          pattern: style.backgroundImage,
+          numberColor: num ? getComputedStyle(num).color : '',
+        };
+      }),
+      maskMark: (() => {
+        const mark = document.querySelector('[data-yx-calendar-day="2026-12-29"] .yx-cal__mark');
+        if (!mark) return null;
+        const style = getComputedStyle(mark);
+        return {
+          text: mark.textContent.trim(),
+          className: mark.className,
+          background: style.backgroundColor,
+          color: style.color,
+          border: style.borderTopColor,
+          fontWeight: style.fontWeight,
+        };
+      })(),
       subscribe: (() => {
         const button = document.querySelector('#yx-calendar [data-calendar-open]');
         return button && { label: button.textContent.replace(/\s+/g, ' ').trim(), expanded: button.getAttribute('aria-expanded') };
@@ -345,6 +371,25 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
   assert.match(view.soul.text, /12 .*SOUL/, 'SOUL carries its release day and name');
   assert.match(view.meltdown.text, /25 .*MELTDOWN/, 'MELTDOWN carries its release day and name');
   assert.match(view.mask.text, /29 .*MASK/, 'MASK carries its release day and name');
+  assert.ok(view.outside.length >= 4, 'the December grid includes muted trailing/leading out-of-month cells');
+  assert.ok(view.outside.every((item) => item.marks === 0 && item.hidden === 'true'),
+    'out-of-month cells never carry drop markers or expose January drops as December entries');
+  assert.ok(view.outside.every((item) => item.background === 'rgb(2, 2, 2)' && item.color === 'rgb(46, 46, 46)' &&
+    item.numberColor === 'rgb(46, 46, 46)' && /repeating-linear-gradient/.test(item.pattern)),
+  'out-of-month cells are visibly recessed with a diagonal hatch and dimmed numbers');
+  assert.deepEqual(view.maskMark && {
+    text: view.maskMark.text,
+    background: view.maskMark.background,
+    color: view.maskMark.color,
+    border: view.maskMark.border,
+  }, {
+    text: 'MASK',
+    background: 'rgb(242, 242, 242)',
+    color: 'rgb(5, 5, 5)',
+    border: 'rgb(255, 255, 255)',
+  }, 'the scheduled MASK drop marker is unmistakable in the month grid');
+  assert.match(view.maskMark.className, /is-pending/, 'the MASK marker is marked as an upcoming drop');
+  assert.equal(view.maskMark.fontWeight, '700', 'the scheduled marker carries bold weight');
   assert.match(view.subscribe.label, /SUBSCRIBE TO CALENDAR/i, 'the view carries its dedicated subscribe action');
   assert.equal(view.subscribe.expanded, 'false');
 
@@ -610,8 +655,8 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
     return { background: style.backgroundColor, color: style.color, border: style.borderTopColor };
   });
   assert.deepEqual(appleHover, {
-    background: 'rgb(255, 255, 255)', color: 'rgb(5, 5, 5)', border: 'rgb(255, 255, 255)',
-  }, 'APPLE / iOS / macOS highlights white with dark text on hover');
+    background: 'rgba(255, 255, 255, 0.12)', color: 'rgb(255, 255, 255)', border: 'rgb(255, 255, 255)',
+  }, 'APPLE / iOS / macOS lifts with a restrained white tint on hover, never a solid white plate');
 
   const copyControl = page.locator('.app-gate__sheet [data-calendar-copy]');
   const copyBox = await copyControl.boundingBox();
@@ -624,8 +669,8 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
   });
   await page.mouse.move(4, 4);
   await page.mouse.up();
-  assert.deepEqual(copyPressed, { background: 'rgb(255, 255, 255)', color: 'rgb(5, 5, 5)' },
-    'COPY URL stays crisp white with dark text while pressed');
+  assert.deepEqual(copyPressed, { background: 'rgba(255, 255, 255, 0.18)', color: 'rgb(255, 255, 255)' },
+    'COPY URL deepens its restrained white tint while pressed');
 
   const step = page.locator('.app-gate__sheet .yx-calendar-sync__step').first();
   await step.hover();
@@ -671,8 +716,8 @@ test('the CALENDAR view lists drops, filters them, opens records/plug-ins and th
   });
   assert.equal(copyFocus.copy, true, 'Shift+Tab focuses COPY URL');
   assert.equal(copyFocus.focusVisible, true, 'keyboard focus matches :focus-visible on COPY URL');
-  assert.equal(copyFocus.background, 'rgb(255, 255, 255)', 'focused COPY URL highlights white');
-  assert.equal(copyFocus.color, 'rgb(5, 5, 5)', 'focused COPY URL uses dark text');
+  assert.equal(copyFocus.background, 'rgba(255, 255, 255, 0.12)', 'focused COPY URL uses the restrained white tint');
+  assert.equal(copyFocus.color, 'rgb(255, 255, 255)', 'focused COPY URL stays crisp white text');
 
   await page.locator('.app-gate__sheet [data-calendar-copy]').click();
   await page.waitForFunction(() => document.querySelector('.app-gate__sheet [data-calendar-copy]')?.dataset.calendarState === 'copied');
@@ -2056,15 +2101,37 @@ test('a scheduled drop counts down and unlocks in place the second its clock lan
   assert.match(chooserBefore.transitionProperty, /opacity/, 'the calendar chooser eases its opacity in');
   assert.match(chooserBefore.transitionProperty, /transform/, 'the calendar chooser eases its translate in');
   assert.notEqual(chooserBefore.transitionDuration, '0s', 'the calendar chooser transition is animated');
+  await page.evaluate(() => {
+    window.__calendarScrollCalls = [];
+    const original = Element.prototype.scrollTo;
+    Element.prototype.scrollTo = function (...args) {
+      const options = args[0];
+      if (options && typeof options === 'object') {
+        window.__calendarScrollCalls.push({ behavior: options.behavior, cls: String(this.className || '') });
+      }
+      return original.apply(this, args);
+    };
+  });
   await page.locator('#yx-focus [data-yx-calendar]').click();
   await page.waitForFunction(() => {
     const panel = document.querySelector('#yx-focus [data-yx-calendar-sub]');
     return panel && !panel.hidden && panel.classList.contains('is-open') && panel.style.height === 'auto';
   }, null, { timeout: 2000 });
+  await page.waitForFunction(() => {
+    const body = document.querySelector('#yx-focus .yx-focus__body');
+    const sync = document.querySelector('#yx-focus .yx-calendar-sync');
+    if (!body || !sync) return false;
+    const bodyBox = body.getBoundingClientRect();
+    const syncBox = sync.getBoundingClientRect();
+    return syncBox.top >= bodyBox.top - 1 && syncBox.top <= bodyBox.bottom - 1;
+  }, null, { timeout: 3000 });
   const chooserOpen = await page.evaluate(() => {
     const panel = document.querySelector('#yx-focus [data-yx-calendar-sub]');
     const style = getComputedStyle(panel);
     const body = document.querySelector('#yx-focus .yx-focus__body');
+    const sync = document.querySelector('#yx-focus .yx-calendar-sync');
+    const bodyBox = body.getBoundingClientRect();
+    const syncBox = sync.getBoundingClientRect();
     return {
       visible: !!panel.getClientRects().length,
       height: panel.getBoundingClientRect().height,
@@ -2073,6 +2140,8 @@ test('a scheduled drop counts down and unlocks in place the second its clock lan
       expanded: document.querySelector('#yx-focus [data-yx-calendar]').getAttribute('aria-expanded'),
       bodyScroll: body.scrollTop,
       pageScroll: window.scrollY,
+      syncInView: syncBox.top >= bodyBox.top - 1 && syncBox.top <= bodyBox.bottom - 1,
+      scrollCalls: window.__calendarScrollCalls.slice(),
     };
   });
   assert.equal(chooserOpen.visible, true, 'the chooser opens inline');
@@ -2080,8 +2149,11 @@ test('a scheduled drop counts down and unlocks in place the second its clock lan
   assert.equal(chooserOpen.opacity, '1', 'the opened chooser rests fully opaque');
   assert.match(chooserOpen.transform, /^(?:none|matrix\(1, 0, 0, 1, 0, 0\))$/, 'the opened chooser rests at its settled translate');
   assert.equal(chooserOpen.expanded, 'true');
-  assert.equal(chooserOpen.bodyScroll, chooserBefore.bodyScroll, 'opening the chooser causes no scroll jump in the focus sheet');
+  assert.ok(chooserOpen.bodyScroll >= chooserBefore.bodyScroll, 'opening the chooser scrolls only forwards, never jumps back up');
   assert.equal(chooserOpen.pageScroll, chooserBefore.pageScroll, 'opening the chooser causes no page scroll jump');
+  assert.equal(chooserOpen.syncInView, true, 'the expanded LIVE SYNC setup steps settle inside the focus sheet view');
+  assert.ok(chooserOpen.scrollCalls.some((call) => call.behavior === 'smooth'),
+    'the setup guide is revealed with a smooth scroll rather than an abrupt jump');
   await page.locator('#yx-focus [data-yx-calendar]').click();
   assert.equal(await page.locator('#yx-focus [data-yx-calendar]').getAttribute('aria-expanded'), 'false');
   await page.waitForFunction(() => document.querySelector('#yx-focus [data-yx-calendar-sub]')?.hidden === true, null, { timeout: 2000 });
@@ -2090,8 +2162,28 @@ test('a scheduled drop counts down and unlocks in place the second its clock lan
     const body = document.querySelector('#yx-focus .yx-focus__body');
     return { bodyScroll: body.scrollTop, pageScroll: window.scrollY };
   });
-  assert.equal(chooserAfter.bodyScroll, chooserBefore.bodyScroll, 'closing the chooser causes no scroll jump in the focus sheet');
+  assert.equal(chooserAfter.bodyScroll, chooserOpen.bodyScroll, 'closing the chooser causes no scroll jump in the focus sheet');
   assert.equal(chooserAfter.pageScroll, chooserBefore.pageScroll, 'closing the chooser causes no page scroll jump');
+
+  // With reduced motion the same reveal lands instantly instead of animating.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(() => {
+    document.querySelector('#yx-focus .yx-focus__body').scrollTop = 0;
+    window.__calendarScrollCalls = [];
+  });
+  await page.locator('#yx-focus [data-yx-calendar]').click();
+  await page.waitForFunction(() => {
+    const panel = document.querySelector('#yx-focus [data-yx-calendar-sub]');
+    return panel && !panel.hidden && panel.classList.contains('is-open') && panel.style.height === 'auto';
+  }, null, { timeout: 1000 });
+  const reducedScrollCalls = await page.evaluate(() => window.__calendarScrollCalls.slice());
+  assert.ok(reducedScrollCalls.some((call) => call.behavior === 'auto'),
+    'reduced motion brings the setup guide into view without a smooth scroll');
+  assert.equal(reducedScrollCalls.some((call) => call.behavior === 'smooth'), false,
+    'reduced motion never asks the browser for a smooth scroll');
+  await page.locator('#yx-focus [data-yx-calendar]').click();
+  await page.waitForFunction(() => document.querySelector('#yx-focus [data-yx-calendar-sub]')?.hidden === true, null, { timeout: 1000 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
 
   /* Even a scripted press on the locked control streams nothing: the audio
      element has no source and stays paused. */

@@ -256,6 +256,12 @@ function beatCalendarHTML(beat) {
 /* Measured height/opacity/translate open and close for the legacy beat card
    calendar chooser, matching the archive focus sheet. */
 var CAL_SUB_FALLBACK_MS = 520;
+function revealBeatCalendarPanel(panel) {
+  if (!panel) return;
+  var target = panel.querySelector(".yx-calendar-sync") || panel;
+  var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  target.scrollIntoView({ block: "nearest", inline: "nearest", behavior: reduced ? "auto" : "smooth" });
+}
 function setBeatCalendarPanel(panel, open) {
   if (!panel) return;
   window.clearTimeout(panel.__calendarTimer);
@@ -267,7 +273,10 @@ function setBeatCalendarPanel(panel, open) {
   var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var finish = function () {
     if (open) {
-      if (panel.classList.contains("is-open")) panel.style.height = "auto";
+      if (panel.classList.contains("is-open")) {
+        panel.style.height = "auto";
+        revealBeatCalendarPanel(panel);
+      }
       return;
     }
     if (!panel.classList.contains("is-open")) {
@@ -281,6 +290,7 @@ function setBeatCalendarPanel(panel, open) {
     if (reduced) {
       panel.classList.add("is-open");
       panel.style.height = "auto";
+      revealBeatCalendarPanel(panel);
       return;
     }
     var current = panel.getBoundingClientRect().height;

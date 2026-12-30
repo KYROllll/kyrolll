@@ -23,6 +23,11 @@ const STORE_ORIGIN = "https://www.kyrolll.store";
 const PRODID = "-//kyrolll//STORE CALENDAR//EN";
 const EVENT_MINUTES = 30;
 const ALARM_TRIGGERS = ["-P1D", "-PT15M"];
+/* A stable revision stamp so the feed body (and its ETag) only changes when a
+   drop's schedule or metadata changes. Bump `updatedAt` on a drop when editing
+   it, or this constant when the feed as a whole is revised. */
+export const CALENDAR_UPDATED_AT = "2026-12-30T00:00:00Z";
+const VTIMEZONE_YEARS = [2026, 2035];
 
 export const CALENDAR_DROPS = [
   {
@@ -320,6 +325,91 @@ export function formatIcsUtc(ms) {
   return date.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
 }
 
+export function formatIcsLocal(ms, timeZone = CALENDAR_TIMEZONE) {
+  const date = new Date(ms);
+  if (!Number.isFinite(date.getTime())) return "";
+  const parts = {};
+  new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(date).forEach((part) => {
+    if (part.type !== "literal") parts[part.type] = part.value;
+  });
+  const hour = parts.hour === "24" ? "00" : (parts.hour || "00");
+  return parts.year + parts.month + parts.day + "T" + hour + (parts.minute || "00") + (parts.second || "00");
+}
+
+function pad2(value) {
+  return String(value).padStart(2, "0");
+}
+
+function icsLocalStamp(year, month, day, hour) {
+  return String(year) + pad2(month) + pad2(day) + "T" + pad2(hour) + "0000";
+}
+
+/* Israel's DST rule since 2013: starts the Friday before the last Sunday of
+   March at 02:00 (IST -> IDT), ends the last Sunday of October at 02:00
+   (IDT -> IST). Explicit RDATEs keep the definition exact without relying on
+   an approximate RRULE and are only informational because event times are
+   emitted with TZID Asia/Jerusalem against this block. */
+export function vtimezoneLines(timeZone = CALENDAR_TIMEZONE) {
+  if (timeZone !== CALENDAR_TIMEZONE) return [];
+  const daylight = [];
+  const standard = [];
+  for (let year = VTIMEZONE_YEARS[0]; year <= VTIMEZONE_YEARS[1]; year += 1) {
+    const marchLast = new Date(Date.UTC(year, 3, 0));
+    const marchSunday = marchLast.getUTCDate() - marchLast.getUTCDay();
+    const friday = new Date(Date.UTC(year, 2, marchSunday - 2));
+    daylight.push(icsLocalStamp(friday.getUTCFullYear(), friday.getUTCMonth() + 1, friday.getUTCDate(), 2));
+    const octLast = new Date(Date.UTC(year, 10, 0));
+    const octSunday = octLast.getUTCDate() - octLast.getUTCDay();
+    standard.push(icsLocalStamp(year, 10, octSunday, 2));
+  }
+  const component = (name, offsetFrom, offsetTo, tzName, rdates) => {
+    const lines = [
+      "BEGIN:" + name,
+      "TZOFFSETFROM:" + offsetFrom,
+      "TZOFFSETTO:" + offsetTo,
+      "TZNAME:" + tzName,
+      "DTSTART:" + rdates[0]
+    ];
+    for (const rdate of rdates.slice(1)) lines.push("RDATE:" + rdate);
+    lines.push("END:" + name);
+    return lines;
+  };
+  return [
+    "BEGIN:VTIMEZONE",
+    "TZID:" + timeZone,
+    "X-LIC-LOCATION:" + timeZone,
+    ...component("DAYLIGHT", "+0200", "+0300", "IDT", daylight),
+    ...component("STANDARD", "+0300", "+0200", "IST", standard),
+    "END:VTIMEZONE"
+  ];
+}
+
+export function eventUpdatedAt(drop) {
+  const raw = drop && drop.updatedAt;
+  const parsed = raw ? parseReleaseInstant(raw, (drop && drop.timezone) || CALENDAR_TIMEZONE) : NaN;
+  if (Number.isFinite(parsed)) return parsed;
+  return parseReleaseInstant(CALENDAR_UPDATED_AT, CALENDAR_TIMEZONE);
+}
+
+export function calendarModifiedAt(options = {}) {
+  const selected = calendarDropsFor(options.channel, options.drops);
+  let latest = parseReleaseInstant(CALENDAR_UPDATED_AT, CALENDAR_TIMEZONE);
+  for (const drop of selected) {
+    const stamp = eventUpdatedAt(drop);
+    if (Number.isFinite(stamp) && stamp > latest) latest = stamp;
+  }
+  return latest;
+}
+
 export function formatLocalLabel(ms, timeZone = CALENDAR_TIMEZONE) {
   const parts = {};
   new Intl.DateTimeFormat("en-US", {
@@ -373,20 +463,23 @@ function descriptionFor(drop, start, url) {
     " // OPEN THE STORE: " + url;
 }
 
-function eventLines(drop, now) {
+function eventLines(drop, stampOverride) {
   const slug = dropSlug(drop);
   if (!slug) return [];
-  const start = parseReleaseInstant(drop.releaseAt, drop.timezone || CALENDAR_TIMEZONE);
+  const timeZone = drop.timezone || CALENDAR_TIMEZONE;
+  const start = parseReleaseInstant(drop.releaseAt, timeZone);
   if (!Number.isFinite(start)) return [];
   const end = start + EVENT_MINUTES * 60 * 1000;
   const summary = summaryFor(drop);
   const description = descriptionFor(drop, start, eventLink(drop));
+  const stamp = Number.isFinite(stampOverride) ? stampOverride : eventUpdatedAt(drop);
   const lines = [
     "BEGIN:VEVENT",
     "UID:" + eventUid(drop),
-    "DTSTAMP:" + formatIcsUtc(now),
-    "DTSTART:" + formatIcsUtc(start),
-    "DTEND:" + formatIcsUtc(end),
+    "DTSTAMP:" + formatIcsUtc(stamp),
+    "LAST-MODIFIED:" + formatIcsUtc(stamp),
+    "DTSTART;TZID=" + timeZone + ":" + formatIcsLocal(start, timeZone),
+    "DTEND;TZID=" + timeZone + ":" + formatIcsLocal(end, timeZone),
     "SEQUENCE:" + eventSequence(drop),
     "SUMMARY:" + escapeICSText(summary),
     "DESCRIPTION:" + escapeICSText(description),
@@ -428,7 +521,7 @@ export function buildCalendar(options = {}) {
   const channel = normalizeChannel(options.channel);
   if (!channel) throw new Error("Unknown calendar channel");
   const drops = calendarDropsFor(channel, options.drops);
-  const now = Number.isFinite(options.now) ? Number(options.now) : Date.now();
+  const stampOverride = Number.isFinite(options.now) ? Number(options.now) : NaN;
   const calendarName = channel === "beats"
     ? "kyrolll - BEAT DROPS"
     : channel === "plugins"
@@ -444,9 +537,10 @@ export function buildCalendar(options = {}) {
     "X-WR-CALDESC:" + "kyrolll scheduled drops - beats, stems and plug-ins",
     "X-WR-TIMEZONE:" + CALENDAR_TIMEZONE,
     "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
-    "X-PUBLISHED-TTL:PT1H"
+    "X-PUBLISHED-TTL:PT1H",
+    ...vtimezoneLines(CALENDAR_TIMEZONE)
   ];
-  for (const drop of drops) lines.push(...eventLines(drop, now));
+  for (const drop of drops) lines.push(...eventLines(drop, stampOverride));
   lines.push("END:VCALENDAR");
   return lines.map(foldICalLine).join("\r\n") + "\r\n";
 }

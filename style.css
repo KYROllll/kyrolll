@@ -2483,23 +2483,29 @@ html.vinyl-dragging * {
   text-transform: uppercase;
   cursor: pointer;
   touch-action: manipulation;
-  transition: border-color .18s ease, background-color .18s ease;
+  transition: border-color .2s ease, background-color .2s ease, color .2s ease;
 }
 .drop-calendar:hover,
 .drop-calendar:focus-visible,
-.drop-calendar:active,
 .yx-calendar-btn:hover,
-.yx-calendar-btn:focus-visible,
+.yx-calendar-btn:focus-visible {
+  border-color: rgba(255, 255, 255, .85);
+  background: rgba(255, 255, 255, .08);
+  color: #ffffff;
+  outline: none;
+}
+.drop-calendar:active,
 .yx-calendar-btn:active {
   border-color: #ffffff;
-  background: #ffffff;
-  color: #050505;
+  background: rgba(255, 255, 255, .14);
+  color: #ffffff;
   outline: none;
 }
 .drop-calendar[data-calendar-state="added"],
 .yx-calendar-btn[data-calendar-state="added"] {
-  border-color: #888888;
-  color: #888888;
+  border-color: #8f8f8f;
+  background: rgba(255, 255, 255, .04);
+  color: #d0d0d0;
 }
 
 /* Native kyrolll calendar subscription chooser: one quiet panel under the
@@ -2547,15 +2553,25 @@ html.vinyl-dragging * {
   text-decoration: none;
   touch-action: manipulation;
   cursor: pointer;
-  transition: border-color .18s ease, background-color .18s ease;
+  transition: border-color .2s ease, background-color .2s ease, color .2s ease;
 }
 .yx-calendar-sub__link:hover,
-.yx-calendar-sub__link:focus-visible,
-.yx-calendar-sub__link:active,
-.yx-calendar-sub__link[data-calendar-state="copied"] {
+.yx-calendar-sub__link:focus-visible {
+  border-color: rgba(255, 255, 255, .85);
+  background: rgba(255, 255, 255, .09);
+  color: #ffffff;
+  outline: none;
+}
+.yx-calendar-sub__link:active {
   border-color: #ffffff;
-  background: #ffffff;
-  color: #050505;
+  background: rgba(255, 255, 255, .14);
+  color: #ffffff;
+  outline: none;
+}
+.yx-calendar-sub__link[data-calendar-state="copied"] {
+  border-color: #e0e0e0;
+  background: rgba(255, 255, 255, .12);
+  color: #ffffff;
   outline: none;
 }
 .yx-calendar-sub__copy[data-calendar-state="error"] { border-color: #888888; color: #888888; }
@@ -2997,15 +3013,15 @@ html.vinyl-dragging * {
 }
 .yx-calendar__filter:hover,
 .yx-calendar__filter:focus-visible {
-  border-color: #ffffff;
+  border-color: rgba(255, 255, 255, .85);
   color: #ffffff;
-  background: #0d0d0d;
+  background: rgba(255, 255, 255, .07);
   outline: none;
 }
 .yx-calendar__filter.is-active {
   border-color: #ffffff;
-  background: #ffffff;
-  color: #050505;
+  background: rgba(255, 255, 255, .12);
+  color: #ffffff;
 }
 .yx-calendar__subscribe {
   display: inline-flex;
@@ -3014,10 +3030,10 @@ html.vinyl-dragging * {
   gap: 8px;
   min-height: 44px;
   padding: 0 18px;
-  border: 1px solid #ffffff;
+  border: 1px solid #3a3a3a;
   border-radius: 0;
-  background: #ffffff;
-  color: #050505;
+  background: #0b0b0b;
+  color: #ffffff;
   font: inherit;
   font-size: 9px;
   font-weight: 700;
@@ -3027,13 +3043,19 @@ html.vinyl-dragging * {
   touch-action: manipulation;
   -webkit-appearance: none;
   appearance: none;
-  transition: background-color .18s ease, color .18s ease;
+  transition: background-color .2s ease, color .2s ease, border-color .2s ease;
 }
 .yx-calendar__subscribe:hover,
 .yx-calendar__subscribe:focus-visible {
-  background: #e6e6e6;
-  color: #050505;
+  border-color: #ffffff;
+  background: rgba(255, 255, 255, .08);
+  color: #ffffff;
   outline: none;
+}
+.yx-calendar__subscribe:active {
+  border-color: #ffffff;
+  background: rgba(255, 255, 255, .14);
+  color: #ffffff;
 }
 .yx-calendar__subscribe-icon {
   width: 13px;
@@ -3183,7 +3205,14 @@ button.yx-cal__cell:focus-visible {
   background: #101010;
   outline: none;
 }
-.yx-cal__cell.is-outside { background: #040404; color: #3f3f3f; }
+.yx-cal__cell.is-outside {
+  background-color: #020202;
+  background-image: repeating-linear-gradient(135deg, transparent 0 7px, rgba(255, 255, 255, .022) 7px 8px);
+  color: #2e2e2e;
+  border-right-color: #121212;
+  border-bottom-color: #121212;
+}
+.yx-cal__cell.is-outside .yx-cal__num { color: #2e2e2e; }
 .yx-cal__cell.has-drops .yx-cal__num { color: #ffffff; }
 .yx-cal__cell.is-today .yx-cal__num {
   display: inline-flex;
@@ -3218,18 +3247,35 @@ button.yx-cal__cell:focus-visible {
   overflow: hidden;
 }
 .yx-cal__mark {
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  align-self: flex-start;
   gap: 4px;
   max-width: 100%;
-  color: #ffffff;
+  padding: 2px 5px;
+  border: 1px solid rgba(255, 255, 255, .24);
+  background: rgba(255, 255, 255, .07);
+  color: #f5f5f5;
   font-size: 7px;
-  line-height: 1;
+  font-weight: 700;
+  line-height: 1.2;
   letter-spacing: .1em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.yx-cal__mark.is-pending {
+  border-color: #ffffff;
+  background: #f2f2f2;
+  color: #050505;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .18);
+}
+.yx-cal__mark.is-locked {
+  border-color: #3a3a3a;
+  background: transparent;
+  color: #8a8a8a;
+}
+.yx-cal__mark--plugin { border-style: dashed; }
 .yx-cal__mark::before {
   content: "";
   flex: none;
@@ -3251,14 +3297,15 @@ button.yx-cal__cell:focus-visible {
   min-height: 40px;
   padding: 0 14px;
   border-color: #ffffff;
-  background: #ffffff;
-  color: #050505;
+  background: rgba(255, 255, 255, .12);
+  color: #ffffff;
   font-weight: 700;
 }
 .yx-calendar__mode:hover,
 .yx-calendar__mode:focus-visible {
-  background: #e6e6e6;
-  color: #050505;
+  border-color: #ffffff;
+  background: rgba(255, 255, 255, .18);
+  color: #ffffff;
   outline: none;
 }
 .yx-cal-day__titles { flex: 1 1 220px; text-align: right; }
@@ -3309,6 +3356,12 @@ button.yx-cal__cell:focus-visible {
   background: #0c0c0c;
   outline: none;
 }
+.yx-cal-card.is-pending {
+  border-color: #ffffff;
+  background: #0b0b0b;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08);
+}
+.yx-cal-card.is-pending .yx-cal-card__date { border-bottom-color: #3a3a3a; }
 .yx-cal-card__media {
   grid-area: media;
   position: relative;
@@ -3416,6 +3469,16 @@ button.yx-cal__cell:focus-visible {
 }
 .yx-cal-card__status.is-pending,
 .yx-cal-card__status.is-live { border-color: #ffffff; color: #ffffff; }
+.yx-cal-card.is-pending .yx-cal-card__status.is-pending {
+  border-color: #ffffff;
+  background: #f2f2f2;
+  color: #050505;
+  font-weight: 700;
+}
+.yx-cal-card.is-pending .yx-cal-card__status.is-pending b {
+  color: #050505;
+  font-weight: 700;
+}
 .yx-cal-card__name {
   color: #ffffff;
   font-size: clamp(17px, 1.8vw, 23px);
@@ -3478,7 +3541,12 @@ button.yx-cal__cell:focus-visible {
   .yx-cal__today-btn,
   .yx-calendar__mode,
   .yx-calendar__filter,
-  .yx-calendar__subscribe { transition: none; }
+  .yx-calendar__subscribe,
+  .yx-calendar-sub,
+  .yx-calendar-sub__link,
+  .drop-calendar,
+  .yx-calendar-btn,
+  .notify-gate__calendar-btn { transition: none; }
 }
 
 .drop-locked {
@@ -8406,21 +8474,27 @@ html.app-gate-open { overflow: hidden; }
   text-decoration: none;
   cursor: pointer;
   touch-action: manipulation;
-  transition: background-color .16s ease, color .16s ease, border-color .16s ease;
+  transition: background-color .2s ease, color .2s ease, border-color .2s ease;
 }
 /* These controls sit under a higher-specificity base rule, so their hover,
-   focus, press and copied/added states restate the white fill with dark ink. */
+   focus, press and copied/added states restate the restrained tint rather
+   than a harsh white plate. */
 .notify-gate__calendar-links a.notify-gate__calendar-btn:hover,
 .notify-gate__calendar-links a.notify-gate__calendar-btn:focus-visible,
+.notify-gate__calendar-links button.notify-gate__calendar-btn:hover,
+.notify-gate__calendar-links button.notify-gate__calendar-btn:focus-visible {
+  border-color: #ffffff;
+  background: rgba(255, 255, 255, .12);
+  color: #ffffff;
+  outline: none;
+}
 .notify-gate__calendar-links a.notify-gate__calendar-btn:active,
 .notify-gate__calendar-links a.notify-gate__calendar-btn[data-calendar-state="added"],
-.notify-gate__calendar-links button.notify-gate__calendar-btn:hover,
-.notify-gate__calendar-links button.notify-gate__calendar-btn:focus-visible,
 .notify-gate__calendar-links button.notify-gate__calendar-btn:active,
 .notify-gate__calendar-links button.notify-gate__calendar-btn[data-calendar-state="copied"] {
   border-color: #ffffff;
-  background: #ffffff;
-  color: #050505;
+  background: rgba(255, 255, 255, .18);
+  color: #ffffff;
   outline: none;
 }
 .notify-gate__calendar-note {
@@ -8517,16 +8591,21 @@ html.app-gate-open { overflow: hidden; }
   font-size: 8px;
   letter-spacing: .16em;
   cursor: pointer;
-  transition: background .16s ease, color .16s ease, border-color .16s ease;
+  transition: background-color .2s ease, color .2s ease, border-color .2s ease;
 }
 .notify-gate__calendar-btn:hover,
-.notify-gate__calendar-btn:focus-visible,
+.notify-gate__calendar-btn:focus-visible {
+  border-color: #fff;
+  background: rgba(255, 255, 255, .12);
+  color: #fff;
+  outline: none;
+}
 .notify-gate__calendar-btn:active,
 .notify-gate__calendar-btn[data-calendar-state="added"],
 .notify-gate__calendar-btn[data-calendar-state="copied"] {
   border-color: #fff;
-  background: #fff;
-  color: #050505;
+  background: rgba(255, 255, 255, .18);
+  color: #fff;
   outline: none;
 }
 /* === THE BRAND PLUGIN DROP FORGED-IRON + WARM AMBER PALETTE (NOTIFY GATE) START ===

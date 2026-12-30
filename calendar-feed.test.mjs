@@ -80,7 +80,8 @@ test("the calendar schedule mirrors catalog.js and includes MELTDOWN locked for 
   assert.equal(feed.events.length, scheduledBeats.length + 1);
   const pluginEvent = feed.events.find((event) => feed.property(event, "UID") === "kyrolll-meltdown@kyrolll.store");
   assert.ok(pluginEvent, "the plugin drop has its event");
-  assert.equal(feed.property(pluginEvent, "DTSTART"), "20261224T220000Z", "MELTDOWN midnight in Asia/Jerusalem is 22:00Z the day before");
+  assert.equal(feed.property(pluginEvent, "DTSTART"), "20261225T000000", "MELTDOWN midnight is local Asia/Jerusalem time");
+  assert.match(pluginEvent.find((line) => line.startsWith("DTSTART")), /^DTSTART;TZID=Asia\/Jerusalem:/);
   assert.equal(feed.property(pluginEvent, "URL"), "https://www.kyrolll.store/?focus=meltdown");
   assert.match(unfold(feed.lines.join("\r\n")), /VALARM/);
   for (const event of feed.events) {
@@ -108,9 +109,12 @@ test("MASK is scheduled in the feed for 2026-12-29 21:00 Asia/Jerusalem", () => 
   const feed = parseFeed(buildCalendar({ channel: "all", now: Date.UTC(2026, 11, 25) }));
   const event = feed.events.find((item) => feed.property(item, "UID") === "kyrolll-mask@kyrolll.store");
   assert.ok(event, "MASK has its own event");
-  assert.equal(feed.property(event, "DTSTART"), "20261229T190000Z", "21:00 Israel time is 19:00Z in December");
-  assert.equal(feed.property(event, "DTEND"), "20261229T193000Z");
+  assert.equal(feed.property(event, "DTSTART"), "20261229T210000", "21:00 Israel time in December");
+  assert.equal(feed.property(event, "DTEND"), "20261229T213000");
+  assert.match(event.find((line) => line.startsWith("DTSTART")), /^DTSTART;TZID=Asia\/Jerusalem:/);
   assert.equal(feed.property(event, "SEQUENCE"), "1");
+  assert.ok(feed.property(event, "DTSTAMP"), "the event carries a DTSTAMP for Apple Calendar");
+  assert.ok(feed.property(event, "LAST-MODIFIED"), "the event carries LAST-MODIFIED for Apple Calendar");
   assert.equal(feed.property(event, "URL"), "https://www.kyrolll.store/?focus=mask");
   assert.match(feed.property(event, "SUMMARY"), /BEAT 13 - MASK/);
   assert.match(feed.property(event, "DESCRIPTION"), /126 BPM \/ G/);
@@ -134,8 +138,9 @@ test("NOT A FOLLOWER. is scheduled in the feed for 2027-01-01 21:00 Asia/Jerusal
   const feed = parseFeed(buildCalendar({ channel: "all", now: Date.UTC(2026, 11, 25) }));
   const event = feed.events.find((item) => feed.property(item, "UID") === "kyrolll-not-a-follower@kyrolll.store");
   assert.ok(event, "NOT A FOLLOWER. has its own event");
-  assert.equal(feed.property(event, "DTSTART"), "20270101T190000Z", "21:00 Israel time is 19:00Z in January");
-  assert.equal(feed.property(event, "DTEND"), "20270101T193000Z");
+  assert.equal(feed.property(event, "DTSTART"), "20270101T210000", "21:00 Israel time in January");
+  assert.equal(feed.property(event, "DTEND"), "20270101T213000");
+  assert.match(event.find((line) => line.startsWith("DTSTART")), /^DTSTART;TZID=Asia\/Jerusalem:/, "January 2027 carries the Asia/Jerusalem TZID");
   assert.equal(feed.property(event, "SEQUENCE"), "1");
   assert.equal(feed.property(event, "URL"), "https://www.kyrolll.store/?focus=not-a-follower");
   assert.match(feed.property(event, "SUMMARY"), /BEAT 14 - NOT A FOLLOWER\./);
@@ -162,7 +167,7 @@ test("SEQUENCE bumps when a drop's schedule or metadata changes", () => {
   const two = firstEvent(buildCalendar({ channel: "beats", drops: [changed], now: 0 }));
   assert.equal(one.property(one.event, "SEQUENCE"), "1");
   assert.equal(two.property(two.event, "SEQUENCE"), "2", "a later revision has a higher SEQUENCE");
-  assert.equal(two.property(two.event, "DTSTART"), "20261021T200000Z", "the changed schedule is reflected");
+  assert.equal(two.property(two.event, "DTSTART"), "20261021T230000", "the changed schedule is reflected");
   assert.equal(two.property(two.event, "UID"), one.property(one.event, "UID"), "the UID stays stable");
   assert.equal(eventSequence({ sequence: 7 }), 7);
   assert.equal(eventSequence({}), 0);
@@ -178,8 +183,21 @@ test("Asia/Jerusalem timezone formatting is correct across DST and for MELTDOWN"
   assert.equal(formatLocalLabel(meltdown, CALENDAR_TIMEZONE), "2026-12-25 00:00 ASIA/JERUSALEM");
   const feed = firstEvent(buildCalendar({ channel: "plugins", now: 0 }));
   assert.match(feed.lines.join("\r\n"), /X-WR-TIMEZONE:Asia\/Jerusalem/);
-  assert.equal(feed.property(feed.event, "DTSTART"), "20261224T220000Z");
+  assert.equal(feed.property(feed.event, "DTSTART"), "20261225T000000");
   assert.match(feed.property(feed.event, "DESCRIPTION"), /2026-12-25 00:00 ASIA\/JERUSALEM/);
+  const raw = feed.lines.join("\r\n");
+  assert.match(raw, /BEGIN:VTIMEZONE\r\nTZID:Asia\/Jerusalem\r\n/);
+  assert.match(raw, /BEGIN:DAYLIGHT[\s\S]*TZOFFSETFROM:\+0200\r\nTZOFFSETTO:\+0300/);
+  assert.match(raw, /BEGIN:STANDARD[\s\S]*TZOFFSETFROM:\+0300\r\nTZOFFSETTO:\+0200/);
+  assert.match(raw, /DTSTART:20261025T020000\r\n/);
+  assert.match(raw, /RDATE:20270326T020000\r\n/);
+  assert.match(raw, /END:VTIMEZONE\r\n/);
+  // DTSTAMP / LAST-MODIFIED are stable across rebuilds so clients and ETags do not churn.
+  const first = firstEvent(buildCalendar({ channel: "plugins" }));
+  const second = firstEvent(buildCalendar({ channel: "plugins" }));
+  assert.equal(first.property(first.event, "DTSTAMP"), second.property(second.event, "DTSTAMP"));
+  assert.equal(first.property(first.event, "DTSTAMP"), "20261230T000000Z");
+  assert.equal(first.property(first.event, "LAST-MODIFIED"), first.property(first.event, "DTSTAMP"));
 });
 
 test("channel filtering serves all, beats or plugins", () => {
@@ -242,14 +260,41 @@ test("the Worker serves calendar.ics with calendar headers and balanced caching"
   assert.match(all.headers.get("cache-control") || "", /max-age=\d+/, "a finite max-age is set");
   assert.match(all.headers.get("cache-control") || "", /stale-while-revalidate=\d+/, "stale-while-revalidate is set");
   assert.doesNotMatch(all.headers.get("cache-control") || "", /immutable|no-store/i, "the feed is revalidated, not pinned forever");
+  const etag = all.headers.get("etag");
+  assert.match(etag || "", /^"[0-9a-f]{16}"$/, "a stable ETag is sent for calendar client revalidation");
+  assert.equal(all.headers.get("last-modified"), "Wed, 30 Dec 2026 00:00:00 GMT", "Last-Modified tracks the feed revision");
   const allBody = await all.text();
   assert.match(allBody, /BEGIN:VCALENDAR/);
   assert.match(allBody, /END:VCALENDAR/);
   assert.match(allBody, /X-WR-CALNAME:kyrolll\r\n/, "the unified feed is named kyrolll");
   assert.doesNotMatch(allBody, /X-WR-CALNAME:kyrolll - PLUGIN DROPS/, "the unified feed is not plugin-specific");
+  assert.match(allBody, /BEGIN:VTIMEZONE/);
+  assert.match(allBody, /TZID:Asia\/Jerusalem/);
   assert.match(allBody, /UID:kyrolll-meltdown@kyrolll\.store/);
+  assert.match(allBody, /DTSTART;TZID=Asia\/Jerusalem:20270101T210000/, "NOT A FOLLOWER. is a valid TZID event");
   assert.match(allBody, /BEGIN:VALARM/);
   assert.match(allBody, /TRIGGER:-PT15M/);
+
+  const revalidated = await worker.fetch(new Request("https://relay.test/calendar.ics", {
+    headers: { "If-None-Match": etag }
+  }));
+  assert.equal(revalidated.status, 304, "a matching ETag returns 304 Not Modified");
+  assert.equal(await revalidated.text(), "");
+  assert.equal(revalidated.headers.get("etag"), etag);
+  assert.equal(revalidated.headers.get("cache-control"), all.headers.get("cache-control"));
+
+  const stale = await worker.fetch(new Request("https://relay.test/calendar.ics", {
+    headers: { "If-None-Match": '"stale-etag"' }
+  }));
+  assert.equal(stale.status, 200, "a stale ETag gets the fresh feed");
+
+  const since = await worker.fetch(new Request("https://relay.test/calendar.ics", {
+    headers: { "If-Modified-Since": "Wed, 30 Dec 2026 00:00:00 GMT" }
+  }));
+  assert.equal(since.status, 304, "a current If-Modified-Since returns 304");
+
+  const allAgain = await worker.fetch(new Request("https://relay.test/calendar.ics"));
+  assert.equal(allAgain.headers.get("etag"), etag, "the ETag stays stable across identical requests");
 
   const plugins = await worker.fetch(new Request("https://relay.test/calendar.ics?channel=plugins"));
   assert.equal(plugins.status, 200);
@@ -260,6 +305,7 @@ test("the Worker serves calendar.ics with calendar headers and balanced caching"
   const head = await worker.fetch(new Request("https://relay.test/calendar.ics?channel=beats", { method: "HEAD" }));
   assert.equal(head.status, 200);
   assert.equal(head.headers.get("content-type"), "text/calendar; charset=utf-8");
+  assert.ok(head.headers.get("etag"));
   assert.equal(await head.text(), "");
 
   const bad = await worker.fetch(new Request("https://relay.test/calendar.ics?channel=unknown"));

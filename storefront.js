@@ -492,7 +492,12 @@
       if (state.calendarDay === dayKey) classes.push("is-selected");
       if (dayEntries.length) classes.push("has-drops");
       const marks = dayEntries
-        .map((entry) => `<span class="yx-cal__mark">${esc(calendarEntryName(entry))}</span>`)
+        .map((entry) => {
+          const kind = entry.kind === "plugin" ? "plugin" : "beat";
+          const locked = kind === "beat" && isLocked(entry.item);
+          const state = locked ? "locked" : !isReleased(entry.item) ? "pending" : "live";
+          return `<span class="yx-cal__mark yx-cal__mark--${kind} is-${state}">${esc(calendarEntryName(entry))}</span>`;
+        })
         .join("");
       const number = pad2(date.getUTCDate());
       const body = `<span class="yx-cal__num">${number}</span>` +
@@ -671,6 +676,31 @@
      and a small translate, and closing waits for the height transition before
      `hidden` returns so there is no snap or scroll jump in the focused sheet. */
   const CAL_SUB_FALLBACK_MS = 520;
+  /* Once the chooser has unfolded, bring its setup guide into view inside the
+     focus sheet's own scroll body. The page itself is fixed, so `window.scrollY`
+     never moves; the scroller eases with the browser's smooth curve, or lands
+     directly under reduced motion. */
+  function revealCalendarSub(panel) {
+    if (!panel) return;
+    const target = panel.querySelector(".yx-calendar-sync") || panel;
+    let scroller = panel.parentElement;
+    while (scroller && scroller !== document.body && scroller !== document.documentElement) {
+      const style = window.getComputedStyle(scroller);
+      if (/(auto|scroll)/.test(style.overflowY) && scroller.scrollHeight > scroller.clientHeight + 1) break;
+      scroller = scroller.parentElement;
+    }
+    const behavior = reduced.matches ? "auto" : "smooth";
+    if (!scroller || scroller === document.body || scroller === document.documentElement) {
+      target.scrollIntoView({ block: "nearest", inline: "nearest", behavior });
+      return;
+    }
+    const box = scroller.getBoundingClientRect();
+    const targetBox = target.getBoundingClientRect();
+    const maxTop = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    const desired = Math.max(0, Math.min(maxTop, scroller.scrollTop + targetBox.top - box.top - 8));
+    if (Math.abs(desired - scroller.scrollTop) < 2) return;
+    scroller.scrollTo({ top: desired, behavior });
+  }
   function setCalendarSub(panel, open) {
     if (!panel) return;
     window.clearTimeout(panel.__calendarTimer);
@@ -681,7 +711,10 @@
     }
     const finish = () => {
       if (open) {
-        if (panel.classList.contains("is-open")) panel.style.height = "auto";
+        if (panel.classList.contains("is-open")) {
+          panel.style.height = "auto";
+          revealCalendarSub(panel);
+        }
         return;
       }
       if (!panel.classList.contains("is-open")) {
@@ -695,6 +728,7 @@
       if (reduced.matches) {
         panel.classList.add("is-open");
         panel.style.height = "auto";
+        revealCalendarSub(panel);
         return;
       }
       const current = panel.getBoundingClientRect().height;
